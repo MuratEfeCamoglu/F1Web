@@ -1045,14 +1045,15 @@ V.teams={
     box.append(
       h('dl',{class:'tp-kpis'},h('div',{class:'stat'},h('dt',null,'İlk sezon'),h('dd',null,h('span',{class:'num'},String(H.first)))),stat('Sezon',H.seasons),stat('Galibiyet',H.wins),stat('Podyum',H.podiums),
         stat('Takımlar şamp.',H.titles.length),stat('Pilotlar şamp.',H.dTitles.length)),
-      H.titles.length?h('div',{class:'tp-block'},h('h4',null,'Takımlar şampiyonlukları'),h('div',{class:'tp-years'},H.titles.map((y,i)=>h('span',{class:'tp-year',style:'--i:'+i},y)))):'',
-      H.dTitles.length?h('div',{class:'tp-block'},h('h4',null,'Pilotlar şampiyonları'),h('ul',{class:'tp-champs'},H.dTitles.map(c=>h('li',null,h('b',{class:'num'},c.y),' ',c.name)))):'',
+      H.names&&H.names.length>1?h('div',{class:'tp-block'},h('h4',null,'Takımın adları'),h('ol',{class:'tp-lineage'},H.names.map((n,i)=>h('li',{style:'--i:'+i,class:i===H.names.length-1?'is-now':''},h('b',null,n.name),h('small',{class:'num'},n.from===n.to?String(n.from):`${n.from}–${n.to}`))))):'',
+      H.titles.length?h('div',{class:'tp-block'},h('h4',null,'Takımlar şampiyonlukları'),h('div',{class:'tp-years'},H.titles.map((x,i)=>h('span',{class:'tp-year',style:'--i:'+i,title:x.as},String(x.y),x.as!==t.name&&x.as!==H.names[H.names.length-1].name?h('small',null,x.as):'')))):'',
+      H.dTitles.length?h('div',{class:'tp-block'},h('h4',null,'Pilotlar şampiyonları'),h('ul',{class:'tp-champs'},H.dTitles.map(c=>h('li',null,h('b',{class:'num'},c.y),' ',c.name,c.as!==H.names[H.names.length-1].name?h('small',null,' · '+c.as):'')))):'',
       H.winners.length?h('div',{class:'tp-block'},h('h4',null,'Yarış kazanan pilotlar'),h('ol',{class:'tp-winners'},H.winners.slice(0,15).map(w=>
         h('li',null,h('span',{class:'tp-wn'},w.name),h('span',{class:'tp-wbar'},h('i',{style:`width:${w.n/maxW*100}%`})),
           h('b',{class:'num'},w.n),h('small',{class:'num'},w.from===w.to?String(w.from):`${w.from}–${w.to}`))))):h('p',{class:'note'},'Bu kayıt altında yarış galibiyeti yok.'),
       h('details',{class:'tp-block tp-all'},h('summary',null,`Takımda yarışmış tüm pilotlar (${H.drivers.length})`),
         h('div',{class:'tp-names'},H.drivers.map(n=>h('span',null,n)))),
-      h('p',{class:'fineprint'},`Kaynak: Jolpica-F1. Yalnız “${t.name}” (${t.id}) kaydı altındaki sonuçlar; takımın önceki adları dahil değil.`));
+      h('p',{class:'fineprint'},`Kaynak: Jolpica-F1. Takımın önceki adları (aynı fabrika/yarış girişi) dahil: ${H.names.map(n=>n.name).join(' → ')}.`));
     countUp(box);
   },
   close(instant){

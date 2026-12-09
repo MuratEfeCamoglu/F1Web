@@ -65,14 +65,29 @@ def build_history(team_ids: list[str], last_year: int) -> dict:
         st = get_json(f"{J}/{y}/driverstandings/1.json")["MRData"]["StandingsTable"]["StandingsLists"]
         if st:
             dc[y] = st[0]["DriverStandings"][0]
+    lineage = json.loads((META.parent / "lineage.json").read_text())
     out = {}
     for tid in team_ids:
-        seasons, _ = jolpica_all(f"constructors/{tid}/seasons", "SeasonTable", "Seasons")
-        wins, _ = jolpica_all(f"constructors/{tid}/results/1", "RaceTable", "Races")
-        pod = len(wins) + sum(int(get_json(f"{J}/constructors/{tid}/results/{p}.json?limit=1")["MRData"]["total"])
-                              for p in (2, 3))
-        drivers, _ = jolpica_all(f"constructors/{tid}/drivers", "DriverTable", "Drivers")
-        out[tid] = T.team_history(seasons, wins, pod, drivers, cc, dc, tid)
+        parts = []
+        for seg in lineage.get(tid, [[tid]]):
+            cid, lo, hi = (seg + [None, None])[:3]
+            rng = range(lo, hi + 1) if lo else None
+            name = get_json(f"{J}/constructors/{cid}.json")["MRData"]["ConstructorTable"]["Constructors"][0]["name"]
+            seasons, _ = jolpica_all(f"constructors/{cid}/seasons", "SeasonTable", "Seasons")
+            wins, _ = jolpica_all(f"constructors/{cid}/results/1", "RaceTable", "Races")
+            if rng:  # yıl sınırlı kayıt: podyum ve pilotlar yıl yıl
+                pod = sum(1 for p in (1, 2, 3) for r in
+                          (wins if p == 1 else jolpica_all(f"constructors/{cid}/results/{p}", "RaceTable", "Races")[0])
+                          if int(r["season"]) in rng)
+                drivers = [d for y in rng for d in
+                           get_json(f"{J}/{y}/constructors/{cid}/drivers.json")["MRData"]["DriverTable"]["Drivers"]]
+            else:
+                pod = len(wins) + sum(int(get_json(f"{J}/constructors/{cid}/results/{p}.json?limit=1")["MRData"]["total"])
+                                      for p in (2, 3))
+                drivers, _ = jolpica_all(f"constructors/{cid}/drivers", "DriverTable", "Drivers")
+            parts.append({"id": cid, "name": name, "lo": lo, "hi": hi, "seasons": seasons, "wins": wins,
+                          "podiums": pod, "drivers": drivers})
+        out[tid] = T.team_history(parts, cc, dc)
         print(f"history {tid}: {out[tid]['wins']} wins, {len(out[tid]['titles'])} titles", flush=True)
     return out
 

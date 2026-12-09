@@ -166,13 +166,22 @@ def test_frozen_location_rejected():
 
 def test_team_history():
     drv = lambda g, f, i: {"givenName": g, "familyName": f, "driverId": i}
-    wins = [{"season": "2014", "Results": [{"Driver": drv("Lewis", "Hamilton", "ham")}]},
-            {"season": "2016", "Results": [{"Driver": drv("Nico", "Rosberg", "ros")}]},
-            {"season": "2015", "Results": [{"Driver": drv("Lewis", "Hamilton", "ham")}]}]
-    dc = {2014: {"Driver": drv("Lewis", "Hamilton", "ham"), "Constructors": [{"constructorId": "mercedes"}]},
-          2010: {"Driver": drv("Seb", "Vettel", "vet"), "Constructors": [{"constructorId": "red_bull"}]}}
-    h = T.team_history([{"season": "2015"}, {"season": "2010"}], wins, 7, [drv("Lewis", "Hamilton", "ham")],
-                       {2014: "mercedes", 2010: "red_bull"}, dc, "mercedes")
-    assert h["first"] == 2010 and h["seasons"] == 2 and h["wins"] == 3 and h["podiums"] == 7
-    assert h["titles"] == [2014] and h["dTitles"] == [{"y": 2014, "name": "Lewis Hamilton"}]
+    ham, but = drv("Lewis", "Hamilton", "ham"), drv("Jenson", "Button", "but")
+    wins = [{"season": "2014", "Results": [{"Driver": ham}]}, {"season": "2015", "Results": [{"Driver": ham}]}]
+    honda_w = [{"season": "1965", "Results": [{"Driver": drv("Richie", "Ginther", "gin")}]},
+               {"season": "2006", "Results": [{"Driver": but}]}]
+    dc = {2014: {"Driver": ham, "Constructors": [{"constructorId": "mercedes"}]},
+          2009: {"Driver": but, "Constructors": [{"constructorId": "brawn"}]}}
+    parts = [{"id": "honda", "name": "Honda", "lo": 2006, "hi": 2008, "seasons": [{"season": "1965"}, {"season": "2006"}],
+              "wins": honda_w, "podiums": 3, "drivers": [but]},
+             {"id": "brawn", "name": "Brawn", "seasons": [{"season": "2009"}], "wins": [], "podiums": 15, "drivers": [but]},
+             {"id": "mercedes", "name": "Mercedes", "seasons": [{"season": "2014"}, {"season": "2015"}],
+              "wins": wins, "podiums": 7, "drivers": [ham]}]
+    h = T.team_history(parts, {2009: "brawn", 2014: "mercedes", 2010: "red_bull"}, dc)
+    assert h["first"] == 2006 and h["seasons"] == 4 and h["wins"] == 3 and h["podiums"] == 25
+    assert h["names"][0] == {"name": "Honda", "from": 2006, "to": 2006}
+    assert [t["y"] for t in h["titles"]] == [2009, 2014] and h["titles"][0]["as"] == "Brawn"
+    assert h["dTitles"][0] == {"y": 2009, "name": "Jenson Button", "as": "Brawn"}
     assert h["winners"][0] == {"name": "Lewis Hamilton", "n": 2, "from": 2014, "to": 2015}
+    assert h["drivers"] == ["Jenson Button", "Lewis Hamilton"]
+    assert T._year_runs([1954, 1955, 2010, 2011, 2013]) == [(1954, 1955), (2010, 2011), (2013, 2013)]

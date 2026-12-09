@@ -1,0 +1,9 @@
+{
+  "_doc": "Takım soy ağacı: aynı fabrika/yarış girişi, eski adlar. [constructorId, ilk yıl?, son yıl?] (yıl yoksa tüm kayıt).",
+  "mercedes": [["bar"], ["honda", 2006, 2008], ["brawn"], ["mercedes"]],
+  "red_bull": [["stewart"], ["jaguar"], ["red_bull"]],
+  "aston_martin": [["jordan"], ["mf1"], ["spyker_mf1"], ["spyker"], ["force_india"], ["racing_point"], ["aston_martin"]],
+  "alpine": [["toleman"], ["benetton"], ["renault"], ["lotus_f1"], ["alpine"]],
+  "rb": [["minardi"], ["toro_rosso"], ["alphatauri"], ["rb"]],
+  "audi": [["sauber"], ["bmw_sauber"], ["alfa", 2019, 2023], ["audi"]]
+}

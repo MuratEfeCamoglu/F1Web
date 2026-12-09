@@ -969,3 +969,14 @@ body.no-scroll{overflow:hidden}
 .tp-car{align-self:center}
 .tp-photo{overflow:hidden;min-width:0}
 .tp-img{max-width:100%}
+
+/* v3.1 · takım soy ağacı */
+.tp-year small{display:block;margin-top:3px;font:600 .62rem/1 var(--font-body);letter-spacing:.02em;opacity:.75}
+.tp-champs small{color:var(--c-text-3);font-size:.8em}
+.tp-lineage{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center}
+.tp-lineage li{--i:0;position:relative;display:flex;flex-direction:column;gap:2px;padding:8px 12px;border:1px solid var(--c-line);border-radius:10px;background:var(--c-surface-2);animation:sc-up .4s calc(var(--i)*.05s) var(--ease) both}
+.tp-lineage li+li::before{content:"→";position:absolute;left:-17px;top:50%;transform:translateY(-50%);font-size:.8rem;color:var(--c-text-3)}
+.tp-lineage b{font:700 1rem/1.1 var(--font-display);letter-spacing:.03em;text-transform:uppercase}
+.tp-lineage small{font-size:.72rem;color:var(--c-text-3)}
+.tp-lineage li.is-now{border-color:var(--team)}
+@media (prefers-reduced-motion:reduce){.tp-lineage li{animation:none}}

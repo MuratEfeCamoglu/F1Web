@@ -360,19 +360,52 @@ def _dname(d: dict) -> str:
     return f"{d['givenName']} {d['familyName']}"
 
 
-def team_history(seasons: list[dict], wins: list[dict], podium_total: int, drivers: list[dict],
-                 c_champs: dict[int, str], d_champs: dict[int, dict], tid: str) -> dict:
-    """Jolpica kayıtlarından takım geçmişi (yalnız bu constructorId altındaki sonuçlar)."""
-    ys = sorted(int(s["season"]) for s in seasons)
+def _year_runs(ys: list[int]) -> list[tuple[int, int]]:
+    """Sıralı yıllardan kesintisiz aralıklar: [2002,2003,2016] → [(2002,2003),(2016,2016)]."""
+    runs: list[list[int]] = []
+    for y in ys:
+        if runs and y == runs[-1][1] + 1:
+            runs[-1][1] = y
+        else:
+            runs.append([y, y])
+    return [(a, b) for a, b in runs]
+
+
+def team_history(parts: list[dict], c_champs: dict[int, str], d_champs: dict[int, dict]) -> dict:
+    """Jolpica kayıtlarından takım geçmişi, eski adlar dahil.
+
+    parts: soy ağacı sırasıyla {id, name, lo, hi, seasons, wins, podiums, drivers};
+    lo/hi (yıl, opsiyonel) o kaydın takıma ait yıllarını sınırlar. podiums/drivers aralığa göre hazır gelir.
+    """
+    inr = lambda p, y: (p.get("lo") or 0) <= y <= (p.get("hi") or 9999)
+    years: set[int] = set()
+    names, titles, dt, wins_n, pod = [], [], [], 0, 0
     win_by: dict[str, dict] = {}
-    for r in wins:
-        d, y = r["Results"][0]["Driver"], int(r["season"])
-        w = win_by.setdefault(d["driverId"], {"name": _dname(d), "n": 0, "from": y, "to": y})
-        w["n"] += 1
-        w["from"], w["to"] = min(w["from"], y), max(w["to"], y)
-    dt = [{"y": y, "name": _dname(s["Driver"])} for y, s in sorted(d_champs.items())
-          if any(c["constructorId"] == tid for c in s.get("Constructors", []))]
-    return {"first": ys[0] if ys else None, "seasons": len(ys), "wins": len(wins), "podiums": podium_total,
-            "titles": sorted(y for y, c in c_champs.items() if c == tid), "dTitles": dt,
+    drv: dict[str, str] = {}
+    for p in parts:
+        ys = sorted({int(s["season"]) for s in p["seasons"] if inr(p, int(s["season"]))})
+        if not ys:
+            continue
+        years.update(ys)
+        for a, b in _year_runs(ys):
+            names.append({"name": p["name"], "from": a, "to": b})
+        for r in p["wins"]:
+            y = int(r["season"])
+            if not inr(p, y):
+                continue
+            d = r["Results"][0]["Driver"]
+            w = win_by.setdefault(d["driverId"], {"name": _dname(d), "n": 0, "from": y, "to": y})
+            w["n"] += 1
+            w["from"], w["to"] = min(w["from"], y), max(w["to"], y)
+            wins_n += 1
+        pod += p["podiums"]
+        for d in p["drivers"]:
+            drv.setdefault(d["driverId"], _dname(d))
+        titles += [{"y": y, "as": p["name"]} for y, c in c_champs.items() if c == p["id"] and inr(p, y)]
+        dt += [{"y": y, "name": _dname(s["Driver"]), "as": p["name"]} for y, s in d_champs.items()
+               if inr(p, y) and any(c["constructorId"] == p["id"] for c in s.get("Constructors", []))]
+    ys = sorted(years)
+    return {"first": ys[0] if ys else None, "seasons": len(ys), "wins": wins_n, "podiums": pod,
+            "names": sorted(names, key=lambda n: (n["from"], n["to"])), "titles": sorted(titles, key=lambda t: t["y"]), "dTitles": sorted(dt, key=lambda t: t["y"]),
             "winners": sorted(win_by.values(), key=lambda w: (-w["n"], w["from"])),
-            "drivers": [_dname(d) for d in drivers]}
+            "drivers": list(drv.values())}
