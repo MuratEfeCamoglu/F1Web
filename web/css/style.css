@@ -603,3 +603,103 @@ main{display:block}
   .sk{animation:none!important}
 }
 .stint-bar[data-c="U"]{background:var(--c-text-3)}
+
+/* =========================================================
+   Görseller (formula1.com hotlink) · araç animasyonu · takım paneli · pist karşılaştırma
+   ========================================================= */
+.f1-mark{display:inline-flex;align-items:center;height:16px;margin-left:4px;padding-left:10px;border-left:1px solid var(--c-line)}
+.f1-mark:empty{display:none}
+.f1-mark-img{height:16px;width:auto;display:block}
+.monogram-logo{padding:5px;background:color-mix(in srgb,var(--team) 70%,#0a0b0d)}
+.mono-img{width:100%;height:100%;object-fit:contain;display:block}
+.face{--team:#888;position:relative;display:inline-grid;place-items:end center;flex:none;width:44px;height:44px;border-radius:50%;overflow:hidden;border:2px solid var(--team);background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--team) 55%,#1b1e24),#0d0f12 75%)}
+.face-sm{width:30px;height:30px;border-width:1.5px}
+.face-img{width:100%;height:100%;object-fit:cover;object-position:50% 12%;display:block}
+.face-fb{align-self:center;font:800 .8rem/1 var(--font-display);letter-spacing:.06em;color:var(--c-text)}
+.fc-top{align-items:center}
+.fc-face{width:64px;height:64px}
+.tc-driver{align-items:center}
+.car-img,.hc-img,.tc-car-img,.td-car-img{display:block;width:100%;height:auto;object-fit:contain}
+.tc-car-img{max-height:96px}
+
+/* ana sayfa: ışıklar sönünce araçlar soldan girer */
+.hero-cars{position:relative;display:flex;flex-direction:row-reverse;flex-wrap:wrap;justify-content:flex-start;align-items:flex-end;gap:6px 10px;margin-top:var(--sp-5);padding-top:var(--sp-3);border-top:1px dashed var(--c-line)}
+.hero-car{--team:#888;position:relative;width:clamp(92px,13vw,168px)}
+.hero-car svg{display:block;width:100%;height:auto}
+.hc-trail{position:absolute;right:70%;top:52%;width:0;height:3px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--team));opacity:0}
+.hero.cars-wait .hero-car{transform:translateX(-130vw)}
+.hero.cars-go .hero-car{animation:car-in 1.35s calc(var(--i)*95ms) cubic-bezier(.16,.84,.24,1) both}
+.hero.cars-go .hc-trail{animation:car-trail 1.35s calc(var(--i)*95ms) ease-out both}
+@keyframes car-in{0%{transform:translateX(-130vw) skewX(-8deg)}70%{transform:translateX(6px) skewX(0)}100%{transform:none}}
+@keyframes car-trail{0%{width:260px;opacity:.9}70%{width:120px;opacity:.6}100%{width:0;opacity:0}}
+@media (max-width:600px){.hero-car{width:calc(33% - 8px)}}
+
+/* takımlar: tıklanınca açılan panel */
+.team-card.is-clickable{cursor:pointer}
+.tc-open{justify-self:start;margin:0 var(--sp-4)}
+body.no-scroll{overflow:hidden}
+.td-backdrop{position:fixed;inset:0;z-index:60;display:flex;justify-content:flex-end;background:rgba(5,6,8,0);transition:background .3s}
+.td-backdrop.is-open{background:rgba(5,6,8,.72)}
+.team-drawer{--team:#888;position:relative;width:min(560px,100%);height:100%;overflow-y:auto;padding:var(--sp-5);background:linear-gradient(180deg,color-mix(in srgb,var(--team) 18%,var(--c-surface)) 0,var(--c-surface) 280px);border-left:3px solid var(--team);transform:translateX(100%);transition:transform .32s var(--ease);outline:none}
+.td-backdrop.is-open .team-drawer{transform:none}
+.td-head{display:flex;gap:var(--sp-3);align-items:center}
+.td-head h2{font:800 1.8rem/1.05 var(--font-display);letter-spacing:.02em;margin:2px 0}
+.td-close{margin-left:auto;align-self:flex-start}
+.td-car{position:relative;margin:var(--sp-4) 0 var(--sp-2);overflow:hidden}
+.td-car-img{max-height:150px}
+.td-car-trail{position:absolute;left:0;top:55%;height:4px;width:0;background:linear-gradient(90deg,transparent,var(--team))}
+.td-backdrop.is-open .td-car-img,.td-backdrop.is-open .td-car>svg{animation:td-car .9s .1s cubic-bezier(.16,.84,.24,1) both}
+.td-backdrop.is-open .td-car-trail{animation:car-trail .9s .1s ease-out both}
+@keyframes td-car{from{transform:translateX(-110%)}to{transform:none}}
+.td-sub{font:700 .78rem/1 var(--font-body);letter-spacing:.14em;text-transform:uppercase;color:var(--c-text-2);margin:var(--sp-4) 0 var(--sp-2)}
+.td-drivers{display:grid;gap:var(--sp-3)}
+.td-driver{display:flex;gap:var(--sp-3);align-items:center;padding:var(--sp-3);text-decoration:none;color:inherit;background:var(--c-surface-2);border:1px solid var(--c-line);border-left:3px solid var(--team);border-radius:var(--r-md);transition:border-color var(--dur),transform var(--dur) var(--ease)}
+.td-driver:hover{transform:translateX(-4px);border-color:var(--c-line-strong)}
+.td-backdrop.is-open .td-driver{animation:td-up .5s calc(.25s + var(--i)*.12s) var(--ease) both}
+.td-backdrop.is-open .td-staff{animation:td-up .5s .5s var(--ease) both}
+@keyframes td-up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.td-face{width:96px;height:96px;border-width:3px}
+.td-dinfo{display:grid;gap:2px;min-width:0}
+.td-dinfo b{font:800 1.25rem/1.1 var(--font-display)}
+.td-dinfo small{color:var(--c-text-2)}
+.td-num{font-size:.8rem;color:var(--team)}
+.td-staff{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3)}
+.td-person{display:flex;gap:10px;align-items:center;padding:var(--sp-3);background:var(--c-surface-2);border:1px solid var(--c-line);border-radius:var(--r-md)}
+.td-person.is-boss{border-color:var(--team)}
+.td-person small{display:block;color:var(--c-text-2);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase}
+.td-person b{font-weight:600}
+.td-avatar{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;background:color-mix(in srgb,var(--team) 40%,#14171c);font:800 .9rem/1 var(--font-display);letter-spacing:.06em}
+@media (max-width:420px){.td-staff{grid-template-columns:1fr}.td-face{width:72px;height:72px}}
+
+/* pistler: gerçek pist çizgisi + sektör kazananı */
+.track-real .trk-base{stroke:#20242b;stroke-linejoin:round;stroke-linecap:round}
+.track-real .trk-seg{stroke-linejoin:round;stroke-linecap:round}
+.track-real .trk-start-dot{fill:#eceef1}
+.track-real .trk-lbl text{font:800 44px/1 var(--font-display);fill:#0a0b0d}
+.track-real.draw .trk-seg{stroke-dasharray:1;stroke-dashoffset:1;animation:trk-draw .9s calc(var(--k)*.35s) var(--ease) forwards}
+@keyframes trk-draw{to{stroke-dashoffset:0}}
+.cmp-wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:var(--sp-5);align-items:center}
+.cmp-map svg{display:block;width:100%;max-height:420px}
+.map-legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin-bottom:var(--sp-3)}
+.map-chip{--team:#888;display:inline-flex;align-items:center;gap:6px;font-size:.82rem;color:var(--c-text-2)}
+.map-chip i{width:18px;height:6px;border-radius:3px;background:var(--team)}
+.sec-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.sec-row{--team:#888;display:grid;grid-template-columns:34px 1fr auto auto;gap:10px;align-items:center;padding:8px 10px;background:var(--c-surface-2);border-left:3px solid var(--team);border-radius:var(--r-sm);font-size:.88rem}
+.sec-row b{font-family:var(--font-display);font-size:1.05rem}
+.trap-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:4px;font-size:.82rem;color:var(--c-text-2)}
+.trap-list li{display:grid;grid-template-columns:1fr auto auto;gap:10px}
+@media (max-width:768px){.cmp-wrap{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){
+  .hero.cars-wait .hero-car,.hero.cars-go .hero-car,.hero.cars-go .hc-trail{transform:none;animation:none}
+  .td-backdrop,.team-drawer{transition:none}
+  .td-backdrop.is-open .td-car-img,.td-backdrop.is-open .td-car>svg,.td-backdrop.is-open .td-driver,.td-backdrop.is-open .td-staff,.td-backdrop.is-open .td-car-trail{animation:none}
+  .track-real.draw .trk-seg{animation:none;stroke-dashoffset:0}
+}
+.dc-photo{grid-row:span 2;position:relative;align-self:center}
+.dc-face{width:56px;height:56px}
+.dc-badge{position:absolute;right:-6px;bottom:-4px;min-width:24px;padding:2px 4px;border-radius:4px;background:var(--team);color:#0a0b0d;font:800 .78rem/1 var(--font-display);text-align:center}
+.ph-photo{position:relative}
+.ph-face{width:128px;height:128px;border-width:3px}
+.ph-photo .ph-num{position:absolute;right:-18px;bottom:-10px;font-size:3rem}
+@media (max-width:600px){.ph-face{width:92px;height:92px}.ph-photo .ph-num{font-size:2.2rem}}
+.tc-driver .tc-face{grid-row:span 2;width:38px;height:38px;overflow:hidden}

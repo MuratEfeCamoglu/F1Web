@@ -15,3 +15,12 @@
 **Pist km:** `pipeline/static/circuits_km.json` (2026, 23 pist, formula1.com race sayfaları "Circuit Length"); 2024/2025 null. Not: 2026 R16 "Bahrain GP in Malaysia" = Sepang.
 **Açık:** API araştırması: anahtarsız kaynak yok; api-sports.io `/teams` (ücretsiz anahtar) reddedildi → statik formula1.com verisi.
 **Sonraki:** yayın (statik host) kullanıcı onayıyla.
+
+## Güncelleme (sprint puanı, görseller, pist karşılaştırma, animasyon)
+- **Puan hatası düzeltildi:** sprint puanları çekilmiyordu. `build.py` artık `{J}/{y}/sprint.json` çekiyor; her sonuç satırında `spts` var. JS toplamları `points+spts`. 2026, Jolpica `driverstandings`/`constructorstandings` ile birebir aynı (Mercedes 736, Ferrari 545, Red Bull 485, McLaren 484; HAM 5.).
+- **Görseller:** `pipeline/static/media.json` (2026 takım slug + pilot kimliği) → season.json `teams[].logo/carImg`, `drivers[].img`, `f1logo`. formula1.com hotlink; `imgOr()` hata olursa monogram/siluete düşer. 2024/2025'te görsel yok (yedek gösterilir).
+- **Pist çizgisi:** `race_{rd}.json.outline` = yarışın en hızlı turundaki OpenF1 `location` x/y (≈300 nokta, 0..1000), `s` = sektör sınır indeksleri. 2026 R6 Monaco: OpenF1'de konum verisi yok → null, UI not gösterir.
+- **Pistler:** "Pistte kim nerede hızlı?" paneli: sektör rengi = daha hızlı pilot/takım (`bestSec`: yarıştaki en iyi S1/S2/S3, pit çıkışı hariç), hız noktaları I1/I2/ST (`traps`), teorik en iyi Δ.
+- **Ana sayfa:** start ışıkları sönünce takım araçları (sıralamaya göre) soldan girer; reduced-motion'da statik.
+- **Takımlar:** karta tıkla → sağdan kayan panel: araç, pilot portreleri + istatistik, takım patronu ve teknik direktör. Esc/arka plan ile kapanır.
+- Smoke testi formula1.com isteklerini yerel yer tutucuya yönlendirir (konteyner erişemez).

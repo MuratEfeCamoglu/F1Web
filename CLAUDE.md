@@ -36,7 +36,7 @@ Frontend build yok. "Build" = `python -m pipeline.build` hatasız JSON üretmesi
 - Yeni bağımlılık → gerekçe + ISKELET.md §4'e bir satır.
 - Gizli bilgi `.env`; koda yazılmaz (şu an anahtar gerekmiyor).
 - Erişilemeyen/eksik veri → UI boş/hata durumu. Sahte veri gerçek gibi gösterilmez; `index.json.sample=true` ise "ÖRNEK VERİ" rozeti.
-- Resmi logo/fotoğraf yok; takım rengi + monogram + SVG siluet.
+- Görseller (kullanıcı isteği): F1 logosu, takım logosu, pilot portresi, araç görseli formula1.com'dan **hotlink** (`pipeline/static/media.json`); repoya kopyalanmaz. Telif FOM/takımlara ait, ticari kullanım değil. Yüklenmezse yedek: takım rengi + monogram + SVG siluet.
 
 ## Tasarım Dosyası
 - Konum: `design/pitwall.html` (Claude Design çıktısı). **Değiştirilmez**, salt referans.

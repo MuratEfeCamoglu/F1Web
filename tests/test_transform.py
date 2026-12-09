@@ -81,3 +81,44 @@ def test_track_km_from_meta():
     assert t["km"] == 5.278
     s25 = T.season(2025, JO["schedule"], [JO["race"]], colors, {"km": {"2026": {cid: 5.278}}}, date(2026, 3, 20))
     assert all(x["km"] is None for x in s25["tracks"])
+
+
+def _sprint(rd, rows):
+    return {"round": str(rd), "SprintResults": [
+        {"Driver": {"code": c, "driverId": c.lower()}, "points": p} for c, p in rows]}
+
+
+def test_sprint_points_added_per_driver():
+    res0 = JO["race"]["Results"]
+    c0 = res0[0]["Driver"]["code"]
+    s = T.season(2026, JO["schedule"], [JO["race"]], {}, {}, date(2026, 3, 20), [_sprint(1, [(c0, "8"), ("ZZZ", "1")])])
+    rows = s["races"][0]["results"]
+    assert rows[0]["spts"] == 8
+    assert all(r["spts"] == 0 for r in rows[1:])
+
+
+def test_merge_results_sprint_key():
+    page = {"MRData": {"RaceTable": {"Races": [_sprint(2, [("AAA", "3")])]}}}
+    page2 = {"MRData": {"RaceTable": {"Races": [_sprint(2, [("BBB", "2")])]}}}
+    out = T.merge_results([page, page2], "SprintResults")
+    assert len(out) == 1 and len(out[0]["SprintResults"]) == 2
+
+
+def test_media_urls():
+    m = T.team_media(2026, "mclaren")
+    assert m["logo"].endswith("/2026/mclaren/2026mclarenlogowhite.webp")
+    assert T.team_media(2026, None) == {"logo": None, "carImg": None}
+    assert T.driver_img(2026, "ferrari", "lewham01").endswith("/ferrari/lewham01/2026ferrarilewham01right.webp")
+    assert T.driver_img(2026, "ferrari", None) is None
+
+
+def test_track_outline_sectors():
+    lap = {"date_start": "2026-01-01T00:00:00+00:00", "lap_duration": 90.0,
+           "duration_sector_1": 30.0, "duration_sector_2": 30.0, "duration_sector_3": 30.0}
+    loc = [{"date": f"2026-01-01T00:00:{i // 10:02d}.{i % 10}00000+00:00" if i < 600 else
+            f"2026-01-01T00:01:{(i - 600) // 10:02d}.{i % 10}00000+00:00",
+            "x": i, "y": (i * 7) % 50} for i in range(1, 900)]
+    o = T.track_outline(loc, lap, n=900)
+    assert o["w"] == 1000 and 0 < o["s"][0] < o["s"][1] < len(o["pts"])
+    assert abs(o["s"][0] - 300) < 3 and abs(o["s"][1] - 600) < 3
+    assert T.track_outline(loc[:10], lap) is None

@@ -1,0 +1,14 @@
+{
+  "_kaynak": "formula1.com/en/teams görsel URL desenleri (2026). Telif FOM/takımlara ait; görseller yalnız bağlantı (hotlink), repoya kopyalanmaz.",
+  "f1_logo": "https://media.formula1.com/common/logos/f1_logo_red.svg",
+  "2026": {
+    "teams": {"mercedes": "mercedes", "mclaren": "mclaren", "red_bull": "redbullracing", "rb": "racingbulls",
+              "haas": "haasf1team", "williams": "williams", "cadillac": "cadillac", "aston_martin": "astonmartin",
+              "ferrari": "ferrari", "alpine": "alpine", "audi": "audi"},
+    "drivers": {"RUS": "georus01", "NOR": "lannor01", "LIN": "arvlin01", "HAD": "isahad01", "BEA": "olibea01",
+                "BOT": "valbot01", "PIA": "oscpia01", "PER": "serper01", "SAI": "carsai01", "GAS": "piegas01",
+                "ALB": "alealb01", "LAW": "lialaw01", "ANT": "andant01", "CAM": "rafcam01", "STR": "lanstr01",
+                "HAM": "lewham01", "VER": "maxver01", "LEC": "chalec01", "HUL": "nichul01", "BOR": "gabbor01",
+                "ALO": "feralo01", "COL": "fracol01"}
+  }
+}

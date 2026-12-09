@@ -37,14 +37,14 @@ GP_TR = {
 COMPOUND = {"SOFT": "S", "MEDIUM": "M", "HARD": "H", "INTERMEDIATE": "I", "WET": "W"}
 
 
-def merge_results(pages: list[dict]) -> list[dict]:
-    """Sayfalanmış /results.json yanıtlarını tur başına tek Race'e birleştirir."""
+def merge_results(pages: list[dict], key: str = "Results") -> list[dict]:
+    """Sayfalanmış /results.json (veya sprint.json: key=SprintResults) yanıtlarını tur başına birleştirir."""
     races: dict[int, dict] = {}
     for p in pages:
         for r in p["MRData"]["RaceTable"]["Races"]:
             rd = int(r["round"])
             if rd in races:
-                races[rd]["Results"] += r["Results"]
+                races[rd][key] += r[key]
             else:
                 races[rd] = r
     return [races[k] for k in sorted(races)]
@@ -64,7 +64,7 @@ def _result_row(r: dict) -> dict:
         "order": int(r["position"]),
         "dnf": dnf,
         "dnfLap": int(r["laps"]) if dnf else None,
-        "points": float(r["points"]) if "." in r["points"] else int(r["points"]),
+        "points": _pts(r["points"]),
         "status": r["status"],
     }
 
@@ -80,9 +80,40 @@ def team_colors(race: dict, of1_drivers: list[dict]) -> dict[str, str]:
     return out
 
 
+def _pts(v: str) -> float | int:
+    return float(v) if "." in v else int(v)
+
+
+def sprint_points(sprint_races: list[dict]) -> dict[int, dict[str, float | int]]:
+    """round -> {sürücü kodu: sprint puanı}."""
+    return {int(r["round"]): {(x["Driver"].get("code") or x["Driver"]["driverId"][:3].upper()): _pts(x["points"])
+                              for x in r["SprintResults"]} for r in sprint_races}
+
+
+F1M = "https://media.formula1.com/image/upload"
+
+
+def team_media(year: int, slug: str | None) -> dict:
+    if not slug:
+        return {"logo": None, "carImg": None}
+    base = f"v1740000001/common/f1/{year}/{slug}/{year}{slug}"
+    return {"logo": f"{F1M}/c_lfill,w_96/q_auto/{base}logowhite.webp",
+            "carImg": f"{F1M}/c_lfill,h_224/q_auto/{base}carright.webp"}
+
+
+def driver_img(year: int, slug: str | None, did: str | None) -> str | None:
+    if not (slug and did):
+        return None
+    return f"{F1M}/c_lfill,w_320/q_auto/v1740000001/common/f1/{year}/{slug}/{did}/{year}{slug}{did}right.webp"
+
+
 def season(year: int, schedule: list[dict], result_races: list[dict], colors: dict[str, str],
-           meta: dict, today: date) -> dict:
+           meta: dict, today: date, sprint_races: list[dict] | None = None) -> dict:
     res = {int(r["round"]): r for r in result_races}
+    spr = sprint_points(sprint_races or [])
+    media = meta.get("media", {})
+    ym = media.get(str(year), {})
+    tslug, dids = ym.get("teams", {}), ym.get("drivers", {})
     teams: dict[str, dict] = {}
     drivers: dict[str, dict] = {}
     tracks: dict[str, dict] = {}
@@ -94,6 +125,9 @@ def season(year: int, schedule: list[dict], result_races: list[dict], colors: di
         circ, loc = s["Circuit"], s["Circuit"]["Location"]
         r = res.get(rd)
         results = [_result_row(x) for x in r["Results"]] if r else []
+        sp = spr.get(rd, {})
+        for x in results:
+            x["spts"] = sp.get(x["code"], 0)
         tracks.setdefault(circ["circuitId"], {
             "id": circ["circuitId"], "gp": GP_TR.get(loc["country"], loc["country"]),
             "circuit": circ["circuitName"], "cc": CC_COUNTRY.get(loc["country"]),
@@ -106,15 +140,17 @@ def season(year: int, schedule: list[dict], result_races: list[dict], colors: di
                     "id": c["constructorId"], "name": c["name"],
                     "color": colors.get(c["constructorId"], DEFAULT_COLOR),
                     **{k: None for k in ("car", "principal", "tech")},
+                    **team_media(year, tslug.get(c["constructorId"])),
                     **meta.get(f"{year}:{c['constructorId']}", {})})
                 code = dr.get("code") or dr["driverId"][:3].upper()
                 drivers[code] = {"num": int(dr.get("permanentNumber") or x["number"]), "code": code,
                                  "name": f"{dr['givenName']} {dr['familyName']}",
-                                 "cc": CC_NAT.get(dr["nationality"]), "team": c["constructorId"]}
+                                 "cc": CC_NAT.get(dr["nationality"]), "team": c["constructorId"],
+                                 "img": driver_img(year, tslug.get(c["constructorId"]), dids.get(code))}
         races.append({"round": rd, "track_id": circ["circuitId"], "date": s["date"],
                       "cancelled": not results, "results": results})
     done = [x["round"] for x in races if not x["cancelled"]]
-    return {"year": year, "teams": list(teams.values()), "drivers": list(drivers.values()),
+    return {"year": year, "f1logo": media.get("f1_logo"), "teams": list(teams.values()), "drivers": list(drivers.values()),
             "tracks": list(tracks.values()), "races": races,
             "periods": [a.tolist() for a in np.array_split(np.array(done, dtype=int), 4)]}
 
@@ -138,8 +174,34 @@ def _fmt_total(sec: float) -> str:
     return f"{h}:{m:02d}:{ms // 1000:02d}.{ms % 1000:03d}"
 
 
+def fastest_lap(laps: list[dict]) -> dict | None:
+    ok = [l for l in laps if l.get("lap_duration") and l.get("date_start")
+          and all(l.get(f"duration_sector_{i}") for i in (1, 2, 3))]
+    return min(ok, key=lambda l: l["lap_duration"], default=None)
+
+
+def track_outline(loc: list[dict], lap: dict, n: int = 240) -> dict | None:
+    """Tek turun x/y noktalarını 0..1000 kutuya ölçekler; s = sektör sınır indeksleri."""
+    from datetime import datetime
+    pts = [(datetime.fromisoformat(p["date"]), p["x"], p["y"]) for p in loc if p.get("x") is not None]
+    pts = [p for p in pts if p[1] or p[2]]
+    if len(pts) < 30:
+        return None
+    t0 = datetime.fromisoformat(lap["date_start"])
+    b1, b2 = lap["duration_sector_1"], lap["duration_sector_1"] + lap["duration_sector_2"]
+    step = max(1, len(pts) // n)
+    pts = pts[::step]
+    xs, ys = np.array([p[1] for p in pts], float), np.array([p[2] for p in pts], float)
+    span = max(np.ptp(xs), np.ptp(ys)) or 1.0
+    sx, sy = (xs - xs.min()) / span * 1000, (ys.max() - ys) / span * 1000  # y ekranda aşağı
+    el = np.array([(p[0] - t0).total_seconds() for p in pts])
+    return {"w": round(float(sx.max())), "h": round(float(sy.max())),
+            "pts": [[round(float(a)), round(float(b))] for a, b in zip(sx, sy)],
+            "s": [int(np.searchsorted(el, b1)), int(np.searchsorted(el, b2))]}
+
+
 def race(rd: int, jrace: dict, drivers: list[dict], laps: list[dict], stints: list[dict],
-         pits: list[dict]) -> dict:
+         pits: list[dict], outline: dict | None = None) -> dict:
     """Tek yarış detayı; satırlar Jolpica sonuç sırasıyla."""
     results = jrace["Results"]
     n_laps = max(int(r["laps"]) for r in results)
@@ -185,10 +247,14 @@ def race(rd: int, jrace: dict, drivers: list[dict], laps: list[dict], stints: li
                         "to": s["lap_end"] or n_laps} for s in st],
             "best": best["lap_duration"] if best else None,
             "sectors": [best.get(f"duration_sector_{i}") for i in (1, 2, 3)] if best else None,
+            "bestSec": [min((l[f"duration_sector_{i}"] for l in row_laps if l.get(f"duration_sector_{i}")
+                             and not l.get("is_pit_out_lap")), default=None) for i in (1, 2, 3)],
+            "traps": [max((l[k] for l in row_laps if l.get(k)), default=None) for k in ("i1_speed", "i2_speed", "st_speed")],
             "speed": float(max(speeds)) if speeds else None,
             "pitStops": [{"lap": p["lap_number"], "still": p.get("stop_duration"), "lane": p.get("lane_duration")}
                          for p in sorted(pit, key=lambda p: p["lap_number"])],
             "total": total, "gap": gap, "gapTxt": txt})
     bests = [(x["best"], x["code"]) for x in rows if x["best"]]
     fast = min(bests, default=None)
-    return {"round": rd, "fastest": {"code": fast[1], "t": fast[0]} if fast else None, "rows": rows}
+    return {"round": rd, "fastest": {"code": fast[1], "t": fast[0]} if fast else None, "rows": rows,
+            "outline": outline}

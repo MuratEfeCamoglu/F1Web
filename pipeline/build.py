@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import argparse
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+from urllib.parse import quote
 from pathlib import Path
 
 from pipeline import transform as T
@@ -14,6 +15,7 @@ O = "https://api.openf1.org/v1"
 OUT = Path(__file__).resolve().parent.parent / "web" / "data"
 META = Path(__file__).resolve().parent / "static" / "teams_meta.json"
 KM = META.with_name("circuits_km.json")
+MEDIA = META.with_name("media.json")
 
 
 def _round(o):
@@ -31,14 +33,14 @@ def write(path: Path, obj) -> None:
     path.write_text(json.dumps(_round(obj), separators=(",", ":"), ensure_ascii=False))
 
 
-def jolpica_results(y: int) -> list[dict]:
+def jolpica_results(y: int, kind: str = "results", key: str = "Results") -> list[dict]:
     pages, off = [], 0
     while True:
-        p = get_json(f"{J}/{y}/results.json?limit=100&offset={off}")
+        p = get_json(f"{J}/{y}/{kind}.json?limit=100&offset={off}")
         pages.append(p)
         off += 100
         if off >= int(p["MRData"]["total"]):
-            return T.merge_results(pages)
+            return T.merge_results(pages, key)
 
 
 def build_year(y: int, meta: dict) -> tuple[dict, int]:
@@ -62,10 +64,18 @@ def build_year(y: int, meta: dict) -> tuple[dict, int]:
             colors.setdefault(c, col)
         if not laps:
             continue
-        write(OUT / str(y) / f"race_{rd}.json", T.race(rd, jr, drivers, laps, stints, pits))
+        fl = T.fastest_lap(laps)
+        outline = None
+        if fl:
+            t1 = datetime.fromisoformat(fl["date_start"]) + timedelta(seconds=fl["lap_duration"])
+            loc = get_json(f"{O}/location?session_key={k}&driver_number={fl['driver_number']}"
+                           f"&date>={quote(fl['date_start'])}&date<={quote(t1.isoformat())}")
+            outline = T.track_outline(loc, fl)
+        write(OUT / str(y) / f"race_{rd}.json", T.race(rd, jr, drivers, laps, stints, pits, outline))
         details += 1
         print(f"{y} R{rd} ok", flush=True)
-    data = T.season(y, schedule, res, colors, meta, date.today())
+    sprints = jolpica_results(y, "sprint", "SprintResults")
+    data = T.season(y, schedule, res, colors, meta, date.today(), sprints)
     write(OUT / str(y) / "season.json", data)
     return data, details
 
@@ -74,7 +84,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--years", type=int, nargs="+", default=[2026, 2025, 2024])
     years = ap.parse_args().years
-    meta = {**json.loads(META.read_text()), "km": json.loads(KM.read_text())}
+    meta = {**json.loads(META.read_text()), "km": json.loads(KM.read_text()),
+            "media": json.loads(MEDIA.read_text())}
     seasons = {}
     for y in years:
         seasons[y], n = build_year(y, meta)

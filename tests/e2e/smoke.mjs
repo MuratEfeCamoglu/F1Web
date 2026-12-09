@@ -3,6 +3,11 @@
 // Usage: BASE=http://localhost:8000/ node tests/e2e/smoke.mjs
 import { createRequire } from 'node:module';
 
+// Dış görseller (formula1.com) CI/konteynerde erişilemeyebilir: yerel yer tutucuya yönlendir.
+const STUB_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="#555"/></svg>';
+const stubMedia = (ctx) => ctx.route('https://media.formula1.com/**', (r) =>
+  r.fulfill({ status: 200, contentType: 'image/svg+xml', body: STUB_SVG }));
+
 const require = createRequire(import.meta.url);
 let chromium;
 try {
@@ -55,6 +60,7 @@ const browser = await chromium.launch();
 try {
   // Desktop
   const desktop = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await stubMedia(desktop);
   const dp = await desktop.newPage();
   attachListeners(dp, 'desktop');
 
@@ -95,6 +101,7 @@ try {
 
   // Mobile
   const mobile = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await stubMedia(mobile);
   const mp = await mobile.newPage();
   attachListeners(mp, 'mobile');
   for (const { hash } of ROUTES) {
