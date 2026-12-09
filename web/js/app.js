@@ -242,7 +242,7 @@ function stateError(onRetry){
   return h('div',{class:'state state-error',role:'alert'},svgFrom(ICON.error),h('p',{class:'state-title'},'Veri kaynağına ulaşılamadı'),h('p',{class:'state-msg'},'Veri dosyası yüklenemedi. Bağlantıyı kontrol edip yeniden deneyin.'),h('button',{type:'button',class:'btn btn-primary btn-sm',onclick:onRetry},'↻ Tekrar dene'));
 }
 
-const PANELS={};let PREVIEW='data';
+const PANELS={};
 function panel(id,{title,sub,render,empty,cls='',sample=true,tools,needs}){
   const el=h('section',{class:'panel '+cls,'data-panel':id,'aria-labelledby':id+'-t'},
     h('header',{class:'panel-head'},
@@ -255,7 +255,7 @@ function panel(id,{title,sub,render,empty,cls='',sample=true,tools,needs}){
 function renderPanel(id){
   const p=PANELS[id];if(!p)return;
   const body=p.el.querySelector('.panel-body');
-  const st=p.override==='data'?null:(p.override||(PREVIEW!=='data'?PREVIEW:null));
+  const st=p.override==='data'?null:p.override;
   body.textContent='';body.removeAttribute('aria-busy');p.el.dataset.state=st||'data';
   if(st==='loading'){body.setAttribute('aria-busy','true');body.append(stateLoading());return}
   if(st==='empty'){body.append(stateEmpty(typeof p.empty==='function'?p.empty():p.empty));return}
@@ -1088,11 +1088,6 @@ function route(){
   }else V[name].update(param);
 }
 document.getElementById('season-select').addEventListener('change',e=>setYear(e.target.value));
-document.getElementById('state-select').addEventListener('change',e=>{
-  PREVIEW=e.target.value;
-  Object.values(PANELS).forEach(p=>{p.override=null});
-  Object.keys(PANELS).forEach(renderPanel);
-});
 addEventListener('hashchange',route);
 RM.addEventListener&&RM.addEventListener('change',()=>{if(currentView)V[currentView].update(null)});
 if(!location.hash)history.replaceState(null,'','#/ana-sayfa');

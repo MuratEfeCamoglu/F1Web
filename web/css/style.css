@@ -594,7 +594,6 @@ main{display:block}
 }
 @media (max-width:420px){
   .tool-season .select{max-width:84px}
-  .tool-state .select{max-width:104px}
 }
 
 /* ---------- hareket azaltma ---------- */
