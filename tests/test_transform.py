@@ -2,6 +2,7 @@ import json
 from datetime import date
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from pipeline import transform as T
@@ -122,3 +123,56 @@ def test_track_outline_sectors():
     assert o["w"] == 1000 and 0 < o["s"][0] < o["s"][1] < len(o["pts"])
     assert abs(o["s"][0] - 300) < 3 and abs(o["s"][1] - 600) < 3
     assert T.track_outline(loc[:10], lap) is None
+
+
+def test_corner_mask_dips():
+    v = np.full(200, 80.0)
+    v[40:60] = 80 - 40 * np.sin(np.linspace(0, np.pi, 20))   # gerçek viraj
+    v[120:140] = 80 - 30 * np.sin(np.linspace(0, np.pi, 20))
+    v[170:176] = 78.0                                         # küçük kıvrım: viraj değil
+    m = T.corner_mask(v)
+    assert m[50] and m[130] and not m[0] and not m[90] and not m[173]
+
+
+def _circle_loc(t0, dur, frac_at):
+    """Daire üzerinde tur; frac_at(t) = turun tamamlanan oranı."""
+    from datetime import datetime, timedelta
+    out = []
+    for i in range(int(dur * 4) + 1):
+        t = i / 4
+        a = 2 * np.pi * frac_at(t)
+        out.append({"date": (datetime.fromisoformat(t0) + timedelta(seconds=t)).isoformat(),
+                    "x": 1000 * np.cos(a), "y": 1000 * np.sin(a)})
+    return out
+
+
+def test_mini_times_split_and_sum():
+    t0 = "2026-01-01T00:00:00+00:00"
+    ref = {"date_start": t0, "lap_duration": 60.0, "duration_sector_1": 20.0, "duration_sector_2": 20.0}
+    o = T.track_outline(_circle_loc(t0, 60, lambda t: t / 60), ref)
+    n = len(o["pts"])
+    o["seg"] = [["D", 0, n // 2, 1.0], ["V", n // 2, n, 1.0]]
+    slow = {"date_start": t0, "lap_duration": 65.0}   # ilk yarı 35 sn, ikinci yarı 30 sn
+    m = T.mini_times(_circle_loc(t0, 65, lambda t: t / 70 if t <= 35 else 0.5 + (t - 35) / 60), slow, o)
+    assert abs(sum(m) - 65.0) < 1e-6
+    assert abs(m[0] - 35) < 0.6 and abs(m[1] - 30) < 0.6
+
+
+def test_frozen_location_rejected():
+    t0 = "2026-01-01T00:00:00+00:00"
+    loc = [{"date": f"2026-01-01T00:00:{i // 4:02d}.{(i % 4) * 25:02d}0000+00:00", "x": 5, "y": 5} for i in range(200)]
+    assert T.track_outline(loc, {"date_start": t0, "lap_duration": 50.0, "duration_sector_1": 1, "duration_sector_2": 1}) is None
+
+
+def test_team_history():
+    drv = lambda g, f, i: {"givenName": g, "familyName": f, "driverId": i}
+    wins = [{"season": "2014", "Results": [{"Driver": drv("Lewis", "Hamilton", "ham")}]},
+            {"season": "2016", "Results": [{"Driver": drv("Nico", "Rosberg", "ros")}]},
+            {"season": "2015", "Results": [{"Driver": drv("Lewis", "Hamilton", "ham")}]}]
+    dc = {2014: {"Driver": drv("Lewis", "Hamilton", "ham"), "Constructors": [{"constructorId": "mercedes"}]},
+          2010: {"Driver": drv("Seb", "Vettel", "vet"), "Constructors": [{"constructorId": "red_bull"}]}}
+    h = T.team_history([{"season": "2015"}, {"season": "2010"}], wins, 7, [drv("Lewis", "Hamilton", "ham")],
+                       {2014: "mercedes", 2010: "red_bull"}, dc, "mercedes")
+    assert h["first"] == 2010 and h["seasons"] == 2 and h["wins"] == 3 and h["podiums"] == 7
+    assert h["titles"] == [2014] and h["dTitles"] == [{"y": 2014, "name": "Lewis Hamilton"}]
+    assert h["winners"][0] == {"name": "Lewis Hamilton", "n": 2, "from": 2014, "to": 2015}

@@ -30,3 +30,9 @@
 - Pilotlar: yan liste kalktı → yatay seçim şeridi; seçili pilot büyük portre "spotlight" (dev numara, takım rengi).
 - Pistler: yan liste → yatay pist şeridi; büyük pist çizimi + üzerinde dönen araç noktası; A/B özet kartlarında karşı karşıya bakan portreler.
 - `prefers-reduced-motion`: tüm yeni animasyonlar kapalı.
+
+## Güncelleme · v3 (takım sayfası, pilot hero, viraj/düzlük)
+- **Takımlar:** kart → tam ekran takım sayfası: dev takım adı + araç, pilotlar büyük portre kartı, yönetim, **Takım tarihi** (`web/data/history.json`: ilk sezon, sezon/galibiyet/podyum, şampiyonluk yılları, pilot şampiyonları, en çok kazananlar, tüm pilotlar). Kaynak Jolpica; yalnız güncel constructorId (Audi/Cadillac/RB vb. eski adlar dahil değil).
+- **Pilotlar:** seçili pilot = tam genişlik hero (dev portre, numara, 6 istatistik); altında sezon formu.
+- **Pistler:** sektör renklendirme kalktı. Referans turun hız profilinden viraj (V, hız çukuru ≥%8 vmax) ve düzlük (D) blokları (`outline.seg`). Her pilotun en hızlı turu OpenF1 `location` ile bloklara bölünür (`race.mini.t[KOD]`, blok süreleri toplamı = tur). UI: harita blok blok renkli, Virajlar/Düzlükler listesi (km/h A/B, Δ, skor), üzerine gelince haritada vurgu. ±0.1 sn gürültü → "yaklaşık" notu.
+- Mini veri yalnız son sezon (2026: 21/23). R6 Monaco: konum yok; R11 Budapeşte: konum akışı donuk (>%20 hareketsiz) → reddedildi, UI sektör listesine düşer.

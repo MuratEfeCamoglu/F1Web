@@ -43,7 +43,59 @@ def jolpica_results(y: int, kind: str = "results", key: str = "Results") -> list
             return T.merge_results(pages, key)
 
 
-def build_year(y: int, meta: dict) -> tuple[dict, int]:
+def jolpica_all(path: str, table: str, key: str) -> tuple[list[dict], int]:
+    """Sayfalı Jolpica listesi; (kayıtlar, toplam)."""
+    out, off = [], 0
+    while True:
+        p = get_json(f"{J}/{path}.json?limit=100&offset={off}")["MRData"]
+        out += p[table][key]
+        off += 100
+        if off >= int(p["total"]):
+            return out, int(p["total"])
+
+
+def build_history(team_ids: list[str], last_year: int) -> dict:
+    """Takım geçmişi: şampiyonluklar sezon sezon (Jolpica standings sezon ister)."""
+    cc, dc = {}, {}
+    for y in range(1950, last_year + 1):
+        if y >= 1958:
+            st = get_json(f"{J}/{y}/constructorstandings/1.json")["MRData"]["StandingsTable"]["StandingsLists"]
+            if st:
+                cc[y] = st[0]["ConstructorStandings"][0]["Constructor"]["constructorId"]
+        st = get_json(f"{J}/{y}/driverstandings/1.json")["MRData"]["StandingsTable"]["StandingsLists"]
+        if st:
+            dc[y] = st[0]["DriverStandings"][0]
+    out = {}
+    for tid in team_ids:
+        seasons, _ = jolpica_all(f"constructors/{tid}/seasons", "SeasonTable", "Seasons")
+        wins, _ = jolpica_all(f"constructors/{tid}/results/1", "RaceTable", "Races")
+        pod = len(wins) + sum(int(get_json(f"{J}/constructors/{tid}/results/{p}.json?limit=1")["MRData"]["total"])
+                              for p in (2, 3))
+        drivers, _ = jolpica_all(f"constructors/{tid}/drivers", "DriverTable", "Drivers")
+        out[tid] = T.team_history(seasons, wins, pod, drivers, cc, dc, tid)
+        print(f"history {tid}: {out[tid]['wins']} wins, {len(out[tid]['titles'])} titles", flush=True)
+    return out
+
+
+def lap_loc(k: int, lap: dict) -> list[dict]:
+    t1 = datetime.fromisoformat(lap["date_start"]) + timedelta(seconds=lap["lap_duration"])
+    return get_json(f"{O}/location?session_key={k}&driver_number={lap['driver_number']}"
+                    f"&date>={quote(lap['date_start'])}&date<={quote(t1.isoformat())}")
+
+
+def mini_sectors(k: int, drivers: list[dict], laps: list[dict], outline: dict) -> dict | None:
+    """Her pilotun en hızlı turu için viraj/düzlük blok süreleri."""
+    t = {}
+    for d in drivers:
+        mine = [l for l in laps if l["driver_number"] == d["driver_number"] and not l.get("is_pit_out_lap")]
+        fl = T.fastest_lap(mine)
+        m = T.mini_times(lap_loc(k, fl), fl, outline) if fl else None
+        if m:
+            t[d["name_acronym"]] = m
+    return {"segs": outline["seg"], "t": t} if t else None
+
+
+def build_year(y: int, meta: dict, mini: bool = False) -> tuple[dict, int]:
     schedule = get_json(f"{J}/{y}.json")["MRData"]["RaceTable"]["Races"]
     res = jolpica_results(y)
     sessions = get_json(f"{O}/sessions?year={y}&session_name=Race")
@@ -65,13 +117,9 @@ def build_year(y: int, meta: dict) -> tuple[dict, int]:
         if not laps:
             continue
         fl = T.fastest_lap(laps)
-        outline = None
-        if fl:
-            t1 = datetime.fromisoformat(fl["date_start"]) + timedelta(seconds=fl["lap_duration"])
-            loc = get_json(f"{O}/location?session_key={k}&driver_number={fl['driver_number']}"
-                           f"&date>={quote(fl['date_start'])}&date<={quote(t1.isoformat())}")
-            outline = T.track_outline(loc, fl)
-        write(OUT / str(y) / f"race_{rd}.json", T.race(rd, jr, drivers, laps, stints, pits, outline))
+        outline = T.track_outline(lap_loc(k, fl), fl) if fl else None
+        ms = mini_sectors(k, drivers, laps, outline) if mini and outline else None
+        write(OUT / str(y) / f"race_{rd}.json", T.race(rd, jr, drivers, laps, stints, pits, outline, ms))
         details += 1
         print(f"{y} R{rd} ok", flush=True)
     sprints = jolpica_results(y, "sprint", "SprintResults")
@@ -88,8 +136,11 @@ def main() -> None:
             "media": json.loads(MEDIA.read_text())}
     seasons = {}
     for y in years:
-        seasons[y], n = build_year(y, meta)
+        seasons[y], n = build_year(y, meta, mini=y == max(years))
         print(f"{y}: {n} race files", flush=True)
+    last = max(years)
+    done = seasons[last]["races"] and all(r["results"] or r.get("cancelled") for r in seasons[last]["races"])
+    write(OUT / "history.json", build_history([t["id"] for t in seasons[last]["teams"]], last if done else last - 1))
     write(OUT / "index.json", {"generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                                "years": years, "sources": ["Jolpica-F1", "OpenF1"], "sample": False})
     try:

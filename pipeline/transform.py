@@ -180,28 +180,124 @@ def fastest_lap(laps: list[dict]) -> dict | None:
     return min(ok, key=lambda l: l["lap_duration"], default=None)
 
 
-def track_outline(loc: list[dict], lap: dict, n: int = 240) -> dict | None:
-    """Tek turun x/y noktalarını 0..1000 kutuya ölçekler; s = sektör sınır indeksleri."""
-    from datetime import datetime
-    pts = [(datetime.fromisoformat(p["date"]), p["x"], p["y"]) for p in loc if p.get("x") is not None]
-    pts = [p for p in pts if p[1] or p[2]]
-    if len(pts) < 30:
-        return None
+def _loc_pts(loc: list[dict], lap: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Tur içi konum örnekleri -> (geçen sn, x, y)."""
     t0 = datetime.fromisoformat(lap["date_start"])
+    pts = [(p["date"], p["x"], p["y"]) for p in loc if p.get("x") is not None and (p["x"] or p["y"])]
+    el = np.array([(datetime.fromisoformat(d) - t0).total_seconds() for d, _, _ in pts])
+    xy = np.array([p[1:] for p in pts], float).reshape(-1, 2)
+    if len(pts) > 1 and (np.abs(np.diff(xy, axis=0)).sum(1) == 0).mean() > 0.2:
+        return np.array([]), np.array([]), np.array([])  # donuk/bozuk konum akışı
+    return el, np.array([p[1] for p in pts], float), np.array([p[2] for p in pts], float)
+
+
+def _runs(lab: np.ndarray, min_len: int) -> list[list]:
+    """Etiket dizisini ardışık bloklara böler; kısa blok öncekine katılır."""
+    cut = np.flatnonzero(np.diff(lab.astype(int))) + 1
+    runs = [[bool(lab[a]), int(a), int(b)] for a, b in zip(np.r_[0, cut], np.r_[cut, len(lab)])]
+    out: list[list] = []
+    for r in runs:
+        if out and (r[2] - r[1] < min_len or out[-1][0] == r[0]):
+            out[-1][2] = r[2]
+        else:
+            out.append(r)
+    if len(out) > 1 and out[0][2] - out[0][1] < min_len:
+        out[1][1] = 0
+        out.pop(0)
+    return out
+
+
+def _speed(sx: np.ndarray, sy: np.ndarray, el: np.ndarray, lap_s: float, k: int = 5) -> tuple[np.ndarray, np.ndarray]:
+    """Nokta i -> i+1 mesafesi ve dairesel yumuşatılmış hız (birim/sn)."""
+    d = np.hypot(np.roll(sx, -1) - sx, np.roll(sy, -1) - sy)
+    v = d / np.maximum(np.diff(np.r_[el, lap_s]), 1e-3)
+    return d, np.convolve(np.r_[v[-k:], v, v[:k]], np.ones(k) / k, "same")[k:-k]
+
+
+def corner_mask(v: np.ndarray, prom: float = 0.08, depth: float = 0.6, w: int = 5) -> np.ndarray:
+    """Viraj = belirgin hız çukuru (apeks) çevresi: çukurdan, iki yandaki tepeye olan farkın
+    `depth` oranına kadar uzanan bölge. Tepe-çukur farkı < prom*vmax ise viraj sayılmaz (düzlük kıvrımı)."""
+    n = len(v)
+    pad = np.r_[v[-w:], v, v[:w]]
+    win = np.lib.stride_tricks.sliding_window_view(pad, 2 * w + 1)
+    tr = list(np.flatnonzero(v <= win.min(1)))
+    while len(tr) > 1:
+        seg = lambda a, b: v[np.arange(a, b + (n if b <= a else 0)) % n]
+        pk = [seg(tr[i - 1], tr[i]).max() for i in range(len(tr))]  # tr[i] solundaki tepe
+        pr = [min(pk[i], pk[(i + 1) % len(tr)]) - v[tr[i]] for i in range(len(tr))]
+        j = int(np.argmin(pr))
+        if pr[j] >= prom * v.max():
+            break
+        tr.pop(j)
+    m = np.zeros(n, bool)
+    if len(tr) < 2:
+        return m
+    for i, t in enumerate(tr):
+        for step, peak in ((-1, pk[i]), (1, pk[(i + 1) % len(tr)])):
+            lim, j = v[t] + depth * (peak - v[t]), t
+            while v[j % n] < lim and not m[j % n]:
+                m[j % n] = True
+                j += step
+    return m
+
+
+def track_segments(sx: np.ndarray, sy: np.ndarray, el: np.ndarray, lap_s: float, min_len: int = 3) -> list[list]:
+    """Referans turun hız profilinden düzlük (D) / viraj (V) blokları: [tür, i0, i1, uzunluk]."""
+    d, v = _speed(sx, sy, el, lap_s)
+    return [["V" if c else "D", a, b, float(d[a:b].sum())] for c, a, b in _runs(corner_mask(v), min_len)]
+
+
+def track_outline(loc: list[dict], lap: dict, n: int = 240) -> dict | None:
+    """Tek turun x/y noktalarını 0..1000 kutuya ölçekler; s = sektör sınır indeksleri,
+    seg = viraj/düzlük blokları, tf = ölçek (diğer pilotların konumunu aynı düzleme taşımak için)."""
+    el, xs, ys = _loc_pts(loc, lap)
+    if len(el) < 30:
+        return None
     b1, b2 = lap["duration_sector_1"], lap["duration_sector_1"] + lap["duration_sector_2"]
-    step = max(1, len(pts) // n)
-    pts = pts[::step]
-    xs, ys = np.array([p[1] for p in pts], float), np.array([p[2] for p in pts], float)
+    step = max(1, len(el) // n)
+    el, xs, ys = el[::step], xs[::step], ys[::step]
     span = max(np.ptp(xs), np.ptp(ys)) or 1.0
     sx, sy = (xs - xs.min()) / span * 1000, (ys.max() - ys) / span * 1000  # y ekranda aşağı
-    el = np.array([(p[0] - t0).total_seconds() for p in pts])
     return {"w": round(float(sx.max())), "h": round(float(sy.max())),
             "pts": [[round(float(a)), round(float(b))] for a, b in zip(sx, sy)],
-            "s": [int(np.searchsorted(el, b1)), int(np.searchsorted(el, b2))]}
+            "s": [int(np.searchsorted(el, b1)), int(np.searchsorted(el, b2))],
+            "seg": track_segments(sx, sy, el, lap["lap_duration"]),
+            "tf": [float(xs.min()), float(ys.max()), float(span)]}
+
+
+def mini_times(loc: list[dict], lap: dict, outline: dict) -> list[float] | None:
+    """Pilotun tek turunu pist çizgisine izdüşürüp her viraj/düzlük bloğunun süresini (sn) verir.
+    Blok süreleri toplamı = tur süresi."""
+    el, xs, ys = _loc_pts(loc, lap)
+    if len(el) < 30:
+        return None
+    x0, y0, span = outline["tf"]
+    q = np.c_[(xs - x0) / span * 1000, (y0 - ys) / span * 1000]
+    P = np.array(outline["pts"], float)
+    n = len(P)
+    seg_a, seg_b = P, np.roll(P, -1, axis=0)
+    ab = seg_b - seg_a
+    L2 = np.maximum((ab ** 2).sum(1), 1e-9)
+    # her örnek için en yakın çizgi parçası ve parça içi kesir
+    rel = q[:, None, :] - seg_a[None, :, :]
+    f = np.clip((rel * ab[None]).sum(2) / L2[None], 0, 1)
+    dist = ((rel - f[..., None] * ab[None]) ** 2).sum(2)
+    k = dist.argmin(1)
+    pos = k + f[np.arange(len(k)), k]
+    dur = lap["lap_duration"]
+    pos[(el < 0.15 * dur) & (pos > 0.7 * n)] -= n
+    pos[(el > 0.85 * dur) & (pos < 0.3 * n)] += n
+    pos = np.maximum.accumulate(np.r_[0.0, pos, float(n)])
+    tt = np.r_[0.0, el, dur]
+    keep = np.r_[True, np.diff(pos) > 0]
+    bounds = [s[1] for s in outline["seg"]] + [n]
+    tb = np.interp(bounds, pos[keep], tt[keep])
+    tb[0], tb[-1] = 0.0, dur
+    return [float(x) for x in np.diff(tb)]
 
 
 def race(rd: int, jrace: dict, drivers: list[dict], laps: list[dict], stints: list[dict],
-         pits: list[dict], outline: dict | None = None) -> dict:
+         pits: list[dict], outline: dict | None = None, mini: dict | None = None) -> dict:
     """Tek yarış detayı; satırlar Jolpica sonuç sırasıyla."""
     results = jrace["Results"]
     n_laps = max(int(r["laps"]) for r in results)
@@ -257,4 +353,26 @@ def race(rd: int, jrace: dict, drivers: list[dict], laps: list[dict], stints: li
     bests = [(x["best"], x["code"]) for x in rows if x["best"]]
     fast = min(bests, default=None)
     return {"round": rd, "fastest": {"code": fast[1], "t": fast[0]} if fast else None, "rows": rows,
-            "outline": outline}
+            "outline": outline, "mini": mini}
+
+
+def _dname(d: dict) -> str:
+    return f"{d['givenName']} {d['familyName']}"
+
+
+def team_history(seasons: list[dict], wins: list[dict], podium_total: int, drivers: list[dict],
+                 c_champs: dict[int, str], d_champs: dict[int, dict], tid: str) -> dict:
+    """Jolpica kayıtlarından takım geçmişi (yalnız bu constructorId altındaki sonuçlar)."""
+    ys = sorted(int(s["season"]) for s in seasons)
+    win_by: dict[str, dict] = {}
+    for r in wins:
+        d, y = r["Results"][0]["Driver"], int(r["season"])
+        w = win_by.setdefault(d["driverId"], {"name": _dname(d), "n": 0, "from": y, "to": y})
+        w["n"] += 1
+        w["from"], w["to"] = min(w["from"], y), max(w["to"], y)
+    dt = [{"y": y, "name": _dname(s["Driver"])} for y, s in sorted(d_champs.items())
+          if any(c["constructorId"] == tid for c in s.get("Constructors", []))]
+    return {"first": ys[0] if ys else None, "seasons": len(ys), "wins": len(wins), "podiums": podium_total,
+            "titles": sorted(y for y, c in c_champs.items() if c == tid), "dTitles": dt,
+            "winners": sorted(win_by.values(), key=lambda w: (-w["n"], w["from"])),
+            "drivers": [_dname(d) for d in drivers]}
