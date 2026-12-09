@@ -11,6 +11,6 @@
 
 **Kullanıcı talimatları:** prompt v7; Caveman + Ponytail; tasarım HTML'i değiştirilmez; sahte veri gerçek gösterilmez.
 
-**teams_meta:** 2026 tam (formula1.com takım sayfaları, Ara 2026 anlık). 2025 yalnız 5 şasi (MCL39, A525, W16, FW47, AMR25). 2024 + kalan 2025 null → UI "—". Önizleme seçicisi kaldırıldı.
-**Açık:** 2024/2025 teams_meta eksik; pist km yok.
-**Sonraki:** 2024/2025 teams_meta (doğrulanmış kaynakla); yayın (statik host) kullanıcı onayıyla.
+**teams_meta:** 2026 tam (formula1.com takım sayfaları, Ara 2026 anlık). 2024/2025 bilinçli null (kapsam: yalnız son sezon) → UI "—". Önizleme seçicisi kaldırıldı.
+**Açık:** pist km yok. API araştırması: anahtarsız kaynak yok; api-sports.io `/teams` (ücretsiz anahtar) reddedildi → statik formula1.com verisi.
+**Sonraki:** yayın (statik host) kullanıcı onayıyla.

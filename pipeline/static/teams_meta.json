@@ -50,12 +50,12 @@
   "tech": null
  },
  "2025:alpine": {
-  "car": "A525",
+  "car": null,
   "principal": null,
   "tech": null
  },
  "2025:aston_martin": {
-  "car": "AMR25",
+  "car": null,
   "principal": null,
   "tech": null
  },
@@ -70,12 +70,12 @@
   "tech": null
  },
  "2025:mclaren": {
-  "car": "MCL39",
+  "car": null,
   "principal": null,
   "tech": null
  },
  "2025:mercedes": {
-  "car": "W16",
+  "car": null,
   "principal": null,
   "tech": null
  },
@@ -95,7 +95,7 @@
   "tech": null
  },
  "2025:williams": {
-  "car": "FW47",
+  "car": null,
   "principal": null,
   "tech": null
  },
