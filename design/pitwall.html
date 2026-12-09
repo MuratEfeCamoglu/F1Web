@@ -1,0 +1,1813 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>PITWALL — F1 Veri Bilimi ve Yarış Analizi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* =========================================================
+   PITWALL — tasarım belirteçleri
+   ========================================================= */
+:root{
+  /* zemin & yüzeyler */
+  --c-bg:#0a0b0d;
+  --c-bg-grid:rgba(255,255,255,.032);
+  --c-surface:#121418;
+  --c-surface-2:#181b20;
+  --c-surface-3:#22262d;
+  --c-line:#2a2f37;
+  --c-line-strong:#3b414b;
+  /* metin */
+  --c-text:#eceef1;
+  --c-text-2:#b0b7c1;
+  --c-text-3:#878f9a;
+  /* tek vurgu */
+  --c-accent:#c8f04a;
+  --c-accent-ink:#0a0b0d;
+  --c-accent-soft:rgba(200,240,74,.12);
+  /* anlamsal */
+  --c-good:#5fd38d;
+  --c-bad:#ff6b5e;
+  --c-warn:#ffc04d;
+  --c-info:#7cc4ff;
+  /* lastik hamurları */
+  --tyre-s:#ff4b3e;
+  --tyre-m:#ffd23f;
+  --tyre-h:#eceef1;
+  --tyre-i:#43c463;
+  --tyre-w:#3d8ff0;
+  /* tipografi */
+  --font-display:"Barlow Condensed","Arial Narrow","Roboto Condensed",sans-serif;
+  --font-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  --fs-2xs:.6875rem;
+  --fs-xs:.75rem;
+  --fs-sm:.875rem;
+  --fs-md:1rem;
+  --fs-lg:1.25rem;
+  --fs-xl:1.75rem;
+  --fs-2xl:2.5rem;
+  --fs-3xl:3.5rem;
+  --fs-hero:clamp(4rem,13vw,10rem);
+  /* boşluk */
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px; --sp-6:32px; --sp-7:48px; --sp-8:64px;
+  /* köşe & gölge */
+  --r-xs:3px; --r-sm:6px; --r-md:10px; --r-lg:14px;
+  --shadow-lift:0 14px 32px -14px rgba(0,0,0,.85),0 0 0 1px rgba(255,255,255,.04);
+  /* hareket */
+  --dur-fast:140ms; --dur:260ms; --dur-slow:700ms;
+  --ease:cubic-bezier(.2,.7,.2,1);
+  /* yerleşim */
+  --header-h:60px;
+  --bottomnav-h:66px;
+  --maxw:1440px;
+}
+
+/* ---------- temel ---------- */
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--header-h) + 16px)}
+body{
+  margin:0;min-height:100vh;color:var(--c-text);background-color:var(--c-bg);
+  font:400 var(--fs-md)/1.5 var(--font-body);
+  background-image:linear-gradient(var(--c-bg-grid) 1px,transparent 1px),linear-gradient(90deg,var(--c-bg-grid) 1px,transparent 1px);
+  background-size:32px 32px;background-attachment:fixed;
+}
+h1,h2,h3,h4{font-family:var(--font-display);font-weight:700;line-height:1.02;margin:0;text-transform:uppercase;letter-spacing:.02em}
+p{margin:0}
+a{color:inherit}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--c-accent);outline-offset:2px;border-radius:var(--r-xs)}
+.num,.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.skip-link{position:absolute;left:12px;top:-60px;z-index:200;background:var(--c-accent);color:var(--c-accent-ink);padding:10px 14px;font-weight:600;border-radius:var(--r-sm);text-decoration:none}
+.skip-link:focus{top:10px}
+.eyebrow{font:500 var(--fs-xs)/1.3 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--c-text-3);display:flex;align-items:center;gap:8px}
+
+/* ---------- üst bar ---------- */
+.app-header{
+  position:sticky;top:0;z-index:60;height:var(--header-h);
+  display:flex;align-items:center;gap:var(--sp-5);padding:0 var(--sp-5);
+  background:rgba(10,11,13,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--c-line);
+}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;flex:none}
+.brand-mark{width:30px;height:22px}
+.brand-word{font:800 1.55rem/1 var(--font-display);letter-spacing:.1em}
+.brand-word b{color:var(--c-accent);font-weight:800}
+.main-nav{display:flex;height:100%;gap:2px}
+.nav-link{
+  white-space:nowrap;position:relative;display:flex;align-items:center;height:100%;padding:0 13px;
+  font:600 .95rem/1 var(--font-display);letter-spacing:.09em;text-transform:uppercase;
+  color:var(--c-text-2);text-decoration:none;transition:color var(--dur-fast);
+}
+.nav-link:hover{color:var(--c-text)}
+.nav-link[aria-current="page"]{color:var(--c-text)}
+.nav-link[aria-current="page"]::after{content:"";position:absolute;left:13px;right:13px;bottom:-1px;height:3px;background:var(--c-accent)}
+.header-tools{margin-left:auto;display:flex;align-items:center;gap:var(--sp-3)}
+.tool{display:flex;align-items:center;gap:6px}
+.tool-label{font:500 var(--fs-2xs)/1 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--c-text-3)}
+.select{
+  appearance:none;-webkit-appearance:none;min-height:36px;padding:6px 30px 6px 10px;
+  background:var(--c-surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23b0b7c1' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center;
+  border:1px solid var(--c-line);border-radius:var(--r-sm);font:500 var(--fs-sm)/1.2 var(--font-mono);cursor:pointer;
+}
+.select:hover{border-color:var(--c-line-strong)}
+.sample-pill{font:700 var(--fs-2xs)/1 var(--font-mono);letter-spacing:.12em;color:var(--c-warn);border:1px solid rgba(255,192,77,.45);padding:5px 7px;border-radius:var(--r-xs);white-space:nowrap}
+
+/* ---------- alt navigasyon (mobil/tablet) ---------- */
+.bottom-nav{
+  display:none;position:fixed;left:0;right:0;bottom:0;z-index:60;height:var(--bottomnav-h);
+  grid-template-columns:repeat(6,1fr);background:rgba(12,13,16,.96);border-top:1px solid var(--c-line);
+  padding-bottom:env(safe-area-inset-bottom);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+}
+.bn-link{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-decoration:none;color:var(--c-text-3);font:600 .7rem/1 var(--font-display);letter-spacing:.06em;text-transform:uppercase;min-height:44px;position:relative}
+.bn-link svg{width:22px;height:22px}
+.bn-link[aria-current="page"]{color:var(--c-accent)}
+.bn-link[aria-current="page"]::before{content:"";position:absolute;top:0;left:22%;right:22%;height:2px;background:var(--c-accent)}
+
+/* ---------- görünümler ---------- */
+main{display:block}
+.view{max-width:var(--maxw);margin:0 auto;padding:var(--sp-6) var(--sp-5) var(--sp-8)}
+.view[hidden]{display:none}
+.view.is-entering{animation:viewIn .38s var(--ease)}
+@keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.view-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--sp-4);margin-bottom:var(--sp-5)}
+.view-title{font-size:var(--fs-3xl);letter-spacing:.03em}
+.view-title:focus,.hero-title:focus{outline:none}
+.view-desc{color:var(--c-text-2);max-width:60ch;margin-top:6px}
+
+/* ---------- ızgara ---------- */
+.dash{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--sp-4)}
+.dash>*{grid-column:span 12}
+@media (min-width:768px){
+  .dash>.md-6{grid-column:span 6}
+}
+@media (min-width:1280px){
+  .dash>.lg-4{grid-column:span 4}.dash>.lg-5{grid-column:span 5}.dash>.lg-6{grid-column:span 6}
+  .dash>.lg-7{grid-column:span 7}.dash>.lg-8{grid-column:span 8}.dash>.lg-12{grid-column:span 12}
+}
+
+/* ---------- panel ---------- */
+.panel{
+  position:relative;min-width:0;
+  background:linear-gradient(180deg,var(--c-surface),#0f1114);
+  border:1px solid var(--c-line);border-radius:var(--r-md);
+  padding:var(--sp-4) var(--sp-5) var(--sp-5);
+}
+.panel::before{content:"";position:absolute;left:-1px;top:-1px;width:14px;height:14px;border-left:2px solid var(--c-accent);border-top:2px solid var(--c-accent);border-top-left-radius:var(--r-md);pointer-events:none}
+.panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--sp-3);margin-bottom:var(--sp-4)}
+.panel-title{font-size:1.2rem;letter-spacing:.07em}
+.panel-sub{margin-top:3px;font:500 var(--fs-2xs)/1.4 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--c-text-3)}
+.panel-tools{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap;justify-content:flex-end}
+.badge-sample{font:700 .64rem/1 var(--font-mono);letter-spacing:.14em;color:var(--c-warn);border:1px solid rgba(255,192,77,.45);padding:4px 6px;border-radius:var(--r-xs);white-space:nowrap}
+.badge-predict{font:700 .64rem/1 var(--font-mono);letter-spacing:.14em;color:var(--c-accent-ink);background:var(--c-info);padding:5px 7px;border-radius:var(--r-xs);white-space:nowrap}
+
+/* ---------- ekran durumları ---------- */
+.state{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:var(--sp-3);min-height:190px;padding:var(--sp-5);border:1px dashed var(--c-line-strong);border-radius:var(--r-sm);color:var(--c-text-2)}
+.state-icon{width:36px;height:36px;color:var(--c-text-3)}
+.state-title{font:700 1.15rem/1.1 var(--font-display);letter-spacing:.06em;text-transform:uppercase;color:var(--c-text)}
+.state-msg{font-size:var(--fs-sm);max-width:42ch}
+.state-error{border-color:rgba(255,107,94,.55);background:rgba(255,107,94,.04)}
+.state-error .state-icon{color:var(--c-bad)}
+.state-loading{border:0;padding:0;min-height:0;align-items:stretch;gap:12px}
+.sk{display:block;height:14px;border-radius:var(--r-xs);background:linear-gradient(90deg,var(--c-surface-2) 0%,var(--c-surface-3) 45%,var(--c-surface-2) 90%);background-size:220% 100%;animation:shimmer 1.25s linear infinite}
+.sk-lg{height:120px}.sk-md{height:40px}.sk-60{width:60%}.sk-40{width:40%}.sk-80{width:80%}
+.sk-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@keyframes shimmer{from{background-position:220% 0}to{background-position:-220% 0}}
+
+/* ---------- düğmeler & form ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 18px;
+  border-radius:var(--r-sm);border:1px solid var(--c-line-strong);background:var(--c-surface-2);
+  font:700 .95rem/1 var(--font-display);letter-spacing:.09em;text-transform:uppercase;text-decoration:none;cursor:pointer;
+  transition:background var(--dur-fast),border-color var(--dur-fast),transform var(--dur-fast);
+}
+.btn:hover{border-color:var(--c-text-3);background:var(--c-surface-3)}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:var(--c-accent);border-color:var(--c-accent);color:var(--c-accent-ink)}
+.btn-primary:hover{background:#d6f76e;border-color:#d6f76e}
+.btn-ghost{background:transparent}
+.btn-sm{min-height:36px;padding:6px 12px;font-size:.85rem}
+.btn-icon{min-width:44px;padding:0}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field-label{font:500 var(--fs-2xs)/1 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--c-text-3)}
+.input{min-height:44px;padding:10px 12px;background:var(--c-surface-2);border:1px solid var(--c-line);border-radius:var(--r-sm);width:100%}
+.input::placeholder{color:var(--c-text-3)}
+.input:hover{border-color:var(--c-line-strong)}
+.field .select{min-height:44px;width:100%}
+
+.seg{display:inline-flex;padding:3px;gap:2px;background:var(--c-surface-2);border:1px solid var(--c-line);border-radius:var(--r-sm)}
+.seg-btn{appearance:none;border:0;background:transparent;min-height:38px;padding:6px 14px;border-radius:4px;cursor:pointer;font:600 .9rem/1 var(--font-display);letter-spacing:.08em;text-transform:uppercase;color:var(--c-text-2);white-space:nowrap}
+.seg-btn:hover{color:var(--c-text)}
+.seg-btn[aria-checked="true"],.seg-btn[aria-selected="true"]{background:var(--c-accent);color:var(--c-accent-ink)}
+.seg-btn small{font:500 .68rem/1 var(--font-mono);letter-spacing:.02em;opacity:.8;margin-left:6px;text-transform:none}
+
+/* combobox (aramalı seçici) */
+.combo{position:relative;min-width:0}
+.combo-field{position:relative;display:flex;align-items:center}
+.combo-field .combo-swatch{position:absolute;left:12px;top:50%;transform:translateY(-50%)}
+.combo-input{min-height:44px;width:100%;padding:10px 34px 10px 30px;background:var(--c-surface-2);border:1px solid var(--c-line);border-radius:var(--r-sm);font:500 var(--fs-sm)/1.2 var(--font-body)}
+.combo-input:hover{border-color:var(--c-line-strong)}
+.combo-chev{position:absolute;right:12px;top:50%;width:10px;height:6px;transform:translateY(-50%);pointer-events:none;color:var(--c-text-2)}
+.combo-swatch{display:inline-block;width:10px;height:10px;border-radius:2px;flex:none}
+.combo-list{position:absolute;z-index:40;left:0;right:0;top:calc(100% + 4px);max-height:280px;overflow:auto;margin:0;padding:4px;list-style:none;background:#0d0f12;border:1px solid var(--c-line-strong);border-radius:var(--r-sm);box-shadow:var(--shadow-lift)}
+.combo-opt{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:4px;cursor:pointer;font-size:var(--fs-sm);min-height:40px}
+.combo-opt.is-active,.combo-opt:hover{background:var(--c-surface-3)}
+.combo-opt[aria-selected="true"] .combo-opt-label{color:var(--c-accent)}
+.combo-opt-sub{margin-left:auto;font:500 var(--fs-2xs)/1 var(--font-mono);color:var(--c-text-3);letter-spacing:.06em;text-transform:uppercase}
+.combo-none{padding:10px;color:var(--c-text-3);font-size:var(--fs-sm)}
+
+/* ---------- ortak veri bileşenleri ---------- */
+.monogram{--team:#888;display:inline-grid;place-items:center;flex:none;width:40px;height:40px;border-radius:var(--r-sm);border:1px solid var(--team);font:800 .95rem/1 var(--font-display);letter-spacing:.06em;color:var(--c-text);background:linear-gradient(135deg,color-mix(in srgb,var(--team) 34%,transparent),transparent 75%)}
+.monogram-sm{width:28px;height:28px;font-size:.72rem;border-radius:4px}
+.monogram-lg{width:58px;height:58px;font-size:1.3rem}
+.cc{font:600 var(--fs-2xs)/1 var(--font-mono);letter-spacing:.1em;padding:3px 5px;border:1px solid var(--c-line-strong);border-radius:3px;color:var(--c-text-2)}
+.team-dot{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--team);flex:none}
+.delta{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-weight:700}
+.delta-good{color:var(--c-good)}.delta-bad{color:var(--c-bad)}.delta-flat{color:var(--c-text-3)}
+.stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--c-line);border:1px solid var(--c-line);border-radius:var(--r-sm);overflow:hidden;margin:0}
+@media (min-width:600px){.stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.stat{background:var(--c-surface);padding:12px 14px;min-width:0}
+.stat dt{font:500 var(--fs-2xs)/1.2 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--c-text-3)}
+.stat dd{margin:6px 0 0;font:700 1.7rem/1 var(--font-mono);font-variant-numeric:tabular-nums}
+
+/* tablolar */
+.table-scroll{overflow-x:auto;border:1px solid var(--c-line);border-radius:var(--r-sm);-webkit-overflow-scrolling:touch}
+.data-table{width:100%;border-collapse:collapse;font-size:var(--fs-sm);min-width:560px}
+.data-table th{position:sticky;top:0;background:var(--c-surface-2);text-align:left;padding:10px 12px;font:600 var(--fs-2xs)/1.2 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--c-text-3);border-bottom:1px solid var(--c-line);white-space:nowrap}
+.data-table td{padding:9px 12px;border-bottom:1px solid rgba(255,255,255,.05);white-space:nowrap}
+.data-table tbody tr{transition:background var(--dur-fast)}
+.data-table tbody tr:hover{background:rgba(255,255,255,.035)}
+.data-table tbody tr:last-child td{border-bottom:0}
+.data-table .r{text-align:right}
+.data-table .c{text-align:center}
+.cell-driver{display:flex;align-items:center;gap:10px}
+.cell-driver .stripe{width:4px;height:22px;border-radius:2px;background:var(--team)}
+.cell-driver b{font:700 1rem/1 var(--font-display);letter-spacing:.06em}
+.cell-driver span{color:var(--c-text-2)}
+.pos{display:inline-grid;place-items:center;min-width:30px;height:26px;padding:0 6px;border-radius:4px;background:var(--c-surface-3);font:700 var(--fs-sm)/1 var(--font-mono)}
+.pos-1{background:var(--c-accent);color:var(--c-accent-ink)}
+.pos-2,.pos-3{background:#3a4049}
+.chg{font:600 var(--fs-xs)/1 var(--font-mono);display:inline-flex;align-items:center;gap:3px}
+.chg-up{color:var(--c-good)}.chg-down{color:var(--c-bad)}.chg-same{color:var(--c-text-3)}
+.tag-dnf{font:700 var(--fs-2xs)/1 var(--font-mono);letter-spacing:.08em;color:var(--c-bad);border:1px solid rgba(255,107,94,.5);padding:3px 5px;border-radius:3px}
+
+/* grafikler */
+.chart{position:relative;width:100%;border-radius:var(--r-xs)}
+.chart:focus-visible{outline-offset:6px}
+.chart svg{display:block;overflow:visible;touch-action:pan-y}
+.chart .grid line{stroke:rgba(255,255,255,.07)}
+.chart .grid line.zero{stroke:rgba(255,255,255,.28);stroke-dasharray:3 3}
+.chart .axis text{fill:var(--c-text-3);font:11px var(--font-mono)}
+.chart .band{fill:var(--c-accent-soft)}
+.chart .band-label{fill:var(--c-accent);font:600 10px var(--font-mono);letter-spacing:.1em}
+.chart .line{fill:none;stroke-linejoin:round;stroke-linecap:round;transition:opacity var(--dur)}
+.chart .line.dim{opacity:.18}
+.chart .draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.15s var(--ease) forwards}
+.chart .fade{animation:fadeIn .8s var(--ease) both}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.chart .cursor{stroke:rgba(255,255,255,.35);stroke-width:1}
+.chart .dot{stroke:var(--c-bg);stroke-width:2}
+.chart-tip{position:absolute;z-index:6;pointer-events:none;min-width:150px;max-width:240px;padding:8px 10px;background:#06070a;border:1px solid var(--c-line-strong);border-radius:var(--r-sm);box-shadow:var(--shadow-lift);font:12px/1.5 var(--font-mono);font-variant-numeric:tabular-nums}
+.chart-tip[hidden]{display:none}
+.chart-tip .tt-title{color:var(--c-text-3);letter-spacing:.08em;text-transform:uppercase;font-size:10.5px;margin-bottom:4px}
+.chart-tip .tt-row{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.chart-tip .tt-row i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.chart-tip .tt-name{display:flex;align-items:center;gap:6px}
+.chart-tip .tt-extra{margin-top:5px;padding-top:5px;border-top:1px solid var(--c-line);color:var(--c-accent)}
+.chart-empty{display:grid;place-items:center;min-height:160px;color:var(--c-text-3);font-size:var(--fs-sm);border:1px dashed var(--c-line);border-radius:var(--r-sm)}
+.chart-legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:10px;font:500 var(--fs-xs)/1 var(--font-mono);color:var(--c-text-2)}
+.chart-legend span{display:inline-flex;align-items:center;gap:6px}
+.chart-legend i{width:16px;height:3px;border-radius:2px;display:inline-block;background:var(--c)}
+.chart-legend i.dashed{background:repeating-linear-gradient(90deg,var(--c) 0 5px,transparent 5px 8px)}
+
+/* yatay çubuklar */
+.hbars{display:grid;gap:9px}
+.hbar{display:grid;grid-template-columns:minmax(70px,max-content) minmax(0,1fr) max-content;gap:10px;align-items:center;font-size:var(--fs-sm)}
+.hbar-label{display:flex;align-items:center;gap:8px;font:700 .95rem/1 var(--font-display);letter-spacing:.06em;white-space:nowrap}
+.hbar-label small{font:500 var(--fs-2xs)/1 var(--font-mono);color:var(--c-text-3);letter-spacing:.04em}
+.hbar-track{height:12px;background:var(--c-surface-3);border-radius:2px;overflow:hidden}
+.hbar-fill{height:100%;width:0;background:var(--bar,var(--c-accent));border-radius:2px;transition:width var(--dur-slow) var(--ease)}
+.hbar-fill.is-dashed{background:repeating-linear-gradient(135deg,var(--bar) 0 6px,color-mix(in srgb,var(--bar) 55%,transparent) 6px 10px)}
+.hbar-val{font:600 var(--fs-sm)/1 var(--font-mono);font-variant-numeric:tabular-nums;color:var(--c-text)}
+.hbar:hover .hbar-track{outline:1px solid var(--c-line-strong)}
+
+/* lastik stint şeridi */
+.stint-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.stint-grid{display:grid;gap:5px;min-width:560px}
+.stint-row{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;align-items:center}
+.stint-label{display:flex;align-items:center;gap:6px;font:700 .95rem/1 var(--font-display);letter-spacing:.06em}
+.stint-track{position:relative;display:flex;height:22px;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(255,255,255,.05) calc(10% - 1px) 10%),var(--c-surface-2);border-radius:3px;overflow:hidden}
+.stint-bar{height:100%;display:flex;align-items:center;padding-left:6px;border-right:2px solid var(--c-bg);font:700 11px/1 var(--font-mono);color:#0a0b0d;transform-origin:left center;animation:grow .7s var(--ease) both}
+.stint-bar[data-c="S"]{background:var(--tyre-s)}
+.stint-bar[data-c="M"]{background:var(--tyre-m)}
+.stint-bar[data-c="H"]{background:var(--tyre-h)}
+.stint-bar[data-c="I"]{background:var(--tyre-i)}
+.stint-bar[data-c="W"]{background:var(--tyre-w)}
+.stint-dnf{height:100%;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;font:700 10px/1 var(--font-mono);color:var(--c-bad);background:repeating-linear-gradient(135deg,rgba(255,107,94,.16) 0 4px,transparent 4px 8px)}
+.stint-scale{position:relative;height:16px;font:500 10px/1 var(--font-mono);color:var(--c-text-3)}
+.stint-scale span{position:absolute;top:2px;transform:translateX(-50%)}
+.stint-scale span:first-child{transform:none}
+.stint-scale span:last-child{transform:translateX(-100%)}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.tyre-legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font:500 var(--fs-xs)/1 var(--font-mono);color:var(--c-text-2)}
+.tyre-legend span{display:inline-flex;align-items:center;gap:6px}
+.tyre-chip{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;font:700 10px/1 var(--font-mono);color:#0a0b0d}
+
+/* pist şeması */
+.track-svg{display:block}
+.track-svg .trk-base{fill:none;stroke:#2c3139;stroke-linejoin:round}
+.track-svg .trk-line{fill:none;stroke:var(--c-text);stroke-linejoin:round}
+.track-svg .trk-start{fill:var(--c-accent)}
+.track-svg .trk-car{fill:var(--c-accent)}
+
+/* kayan değer */
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-3)}
+@media (min-width:768px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.kpi{padding:12px 14px;border:1px solid var(--c-line);border-radius:var(--r-sm);background:var(--c-surface-2)}
+.kpi dt{font:500 var(--fs-2xs)/1.2 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--c-text-3)}
+.kpi dd{margin:6px 0 0;font:700 1.35rem/1 var(--font-mono);font-variant-numeric:tabular-nums}
+
+/* global tooltip */
+.tip{position:fixed;z-index:120;pointer-events:none;max-width:260px;padding:7px 9px;background:#06070a;border:1px solid var(--c-line-strong);border-radius:var(--r-sm);font:12px/1.45 var(--font-mono);white-space:pre-line;box-shadow:var(--shadow-lift)}
+.tip[hidden]{display:none}
+
+/* =========================================================
+   1 · ANA SAYFA
+   ========================================================= */
+.hero{position:relative;overflow:hidden;border:1px solid var(--c-line);border-radius:var(--r-lg);padding:var(--sp-7) var(--sp-6) var(--sp-6);margin-bottom:var(--sp-4);background:radial-gradient(110% 90% at 100% 0%,rgba(200,240,74,.08),transparent 60%),linear-gradient(180deg,#101216,#0b0c0f)}
+.hero-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.sl{fill:none;stroke:var(--c-accent);stroke-width:1.5;stroke-linecap:round;opacity:.55;stroke-dasharray:160 1100;animation:flow 3.4s linear infinite}
+.sl-2{opacity:.32;animation-duration:2.6s;animation-delay:-1.2s}
+.sl-3{stroke:#fff;opacity:.14;animation-duration:4.2s;animation-delay:-.6s}
+.sl-grid{fill:none;stroke:rgba(255,255,255,.05);stroke-width:1}
+@keyframes flow{from{stroke-dashoffset:1260}to{stroke-dashoffset:0}}
+.hero-inner{position:relative;display:grid;gap:var(--sp-4)}
+.start-lights{display:flex;gap:8px}
+.light-col{display:grid;gap:6px;padding:7px;background:#040506;border:1px solid var(--c-line);border-radius:8px}
+.lamp{display:block;width:22px;height:22px;border-radius:50%;background:#2b0f0d;box-shadow:inset 0 0 0 2px #190706;transition:background 60ms,box-shadow 60ms}
+.light-col.is-lit .lamp{background:#ff2b1c;box-shadow:0 0 16px 3px rgba(255,43,28,.55),inset 0 0 0 2px #ff7d70}
+.hero-title{font-size:var(--fs-hero);font-weight:800;line-height:.82;letter-spacing:.02em;margin-top:var(--sp-2)}
+.hero-title span{color:var(--c-accent)}
+.hero.is-intro .hero-title{clip-path:inset(0 100% 0 0)}
+.hero.is-intro .hero-reveal{opacity:0;transform:translateY(8px)}
+.hero.is-go .hero-title{animation:reveal .85s var(--ease) forwards}
+.hero.is-go .hero-reveal{transition:opacity .6s .35s,transform .6s .35s var(--ease);opacity:1;transform:none}
+@keyframes reveal{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.hero-sub{max-width:54ch;color:var(--c-text-2);font-size:var(--fs-lg)}
+.hero-controls{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3);margin-top:var(--sp-2)}
+.hero-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;margin:var(--sp-4) 0 0;background:var(--c-line);border:1px solid var(--c-line);border-radius:var(--r-sm);overflow:hidden;max-width:880px}
+@media (min-width:768px){.hero-stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.hero-stats .stat{background:rgba(10,11,13,.85)}
+.live-dot{width:8px;height:8px;border-radius:50%;background:var(--c-accent);box-shadow:0 0 0 0 rgba(200,240,74,.6);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(200,240,74,0)}100%{box-shadow:0 0 0 0 rgba(200,240,74,0)}}
+
+.feature-grid{display:grid;gap:var(--sp-3);grid-template-columns:1fr}
+@media (min-width:768px){.feature-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.feature-card{--team:#888;position:relative;display:grid;gap:12px;padding:16px 16px 16px 20px;text-decoration:none;background:var(--c-surface-2);border:1px solid var(--c-line);border-radius:var(--r-md);overflow:hidden;transition:transform var(--dur) var(--ease),box-shadow var(--dur),border-color var(--dur)}
+.feature-card::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--team)}
+.feature-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-lift);border-color:var(--c-line-strong)}
+.fc-top{display:flex;justify-content:space-between;align-items:flex-start}
+.fc-pos{font:800 1rem/1 var(--font-display);letter-spacing:.1em;padding:5px 8px;border-radius:4px;background:var(--c-surface-3)}
+.feature-card:first-child .fc-pos{background:var(--c-accent);color:var(--c-accent-ink)}
+.fc-num{font:800 3.4rem/.8 var(--font-display);color:var(--team)}
+.fc-code{display:block;font:800 2rem/1 var(--font-display);letter-spacing:.06em}
+.fc-name{color:var(--c-text-2);font-size:var(--fs-sm)}
+.fc-team{display:flex;align-items:center;gap:8px;font-size:var(--fs-sm);color:var(--c-text-2)}
+.fc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0}
+.fc-stats .stat{background:transparent;padding:0}
+.fc-stats .stat dd{font-size:1.35rem}
+.fc-cta{font:700 .85rem/1 var(--font-display);letter-spacing:.1em;text-transform:uppercase;color:var(--c-accent)}
+.spark{display:block;width:100%;height:36px}
+
+.last-race{display:grid;gap:var(--sp-4);grid-template-columns:1fr}
+@media (min-width:600px){.last-race{grid-template-columns:150px minmax(0,1fr)}}
+.lr-map{display:grid;place-items:center;background:var(--c-surface-2);border:1px solid var(--c-line);border-radius:var(--r-sm);padding:10px;aspect-ratio:1}
+.lr-title{font-size:1.7rem}
+.lr-meta{color:var(--c-text-3);font:500 var(--fs-xs)/1.4 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;margin-top:4px}
+.podium{list-style:none;margin:var(--sp-3) 0 0;padding:0;display:grid;gap:6px}
+.podium li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;background:var(--c-surface-2);border-radius:var(--r-sm)}
+.podium .gap{font:600 var(--fs-sm)/1 var(--font-mono);color:var(--c-text-2)}
+.lr-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-3);margin-top:var(--sp-3);font-size:var(--fs-sm);color:var(--c-text-2)}
+
+.predict-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.predict-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}
+.predict-bar{grid-column:1/-1;height:6px;background:var(--c-surface-3);border-radius:3px;overflow:hidden}
+.predict-bar i{display:block;height:100%;width:0;background:var(--c-info);transition:width var(--dur-slow) var(--ease)}
+.note{font-size:var(--fs-xs);color:var(--c-text-3);margin-top:var(--sp-3);line-height:1.5}
+
+.team-gallery{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(120px,1fr);gap:8px;overflow-x:auto;padding-bottom:4px}
+.team-swatch{--team:#888;position:relative;display:grid;gap:8px;align-content:end;min-height:180px;padding:12px;text-decoration:none;border:1px solid var(--c-line);border-radius:var(--r-sm);background:linear-gradient(180deg,color-mix(in srgb,var(--team) 38%,transparent) 0%,transparent 70%),var(--c-surface-2);overflow:hidden;transition:transform var(--dur) var(--ease),border-color var(--dur)}
+.team-swatch::before{content:"";position:absolute;top:0;left:0;right:0;height:6px;background:var(--team)}
+.team-swatch::after{content:"";position:absolute;inset:6px 0 auto 0;height:60px;background:repeating-linear-gradient(115deg,transparent 0 10px,rgba(255,255,255,.05) 10px 12px)}
+.team-swatch:hover{transform:translateY(-4px);border-color:var(--team)}
+.ts-name{font:700 .95rem/1.05 var(--font-display);letter-spacing:.05em;text-transform:uppercase}
+.ts-pts{font:700 1.2rem/1 var(--font-mono)}
+.ts-pts small{font-size:.65rem;color:var(--c-text-3);letter-spacing:.1em;margin-left:4px}
+
+/* =========================================================
+   2 · PİLOTLAR
+   ========================================================= */
+.filter-bar{display:grid;gap:var(--sp-3);grid-template-columns:1fr;margin-bottom:var(--sp-4)}
+@media (min-width:768px){.filter-bar{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,.8fr)}}
+.drivers-layout{display:grid;gap:var(--sp-5)}
+.drivers-layout .driver-profile{order:-1}
+@media (min-width:1280px){
+  .drivers-layout{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:start}
+  .drivers-layout .driver-profile{order:0}
+}
+.result-count{font:500 var(--fs-xs)/1 var(--font-mono);color:var(--c-text-3);letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px}
+.driver-grid{display:grid;gap:10px;grid-template-columns:1fr}
+@media (min-width:600px){.driver-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.driver-card{
+  --team:#888;position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 14px;align-items:center;
+  width:100%;text-align:left;padding:14px 14px 14px 20px;cursor:pointer;
+  background:var(--c-surface);border:1px solid var(--c-line);border-radius:var(--r-md);overflow:hidden;
+  transition:transform var(--dur) var(--ease),box-shadow var(--dur),border-color var(--dur),background var(--dur);
+}
+.driver-card::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--team)}
+.driver-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-lift);border-color:var(--c-line-strong)}
+.driver-card[aria-pressed="true"]{border-color:var(--c-accent);background:linear-gradient(90deg,var(--c-accent-soft),transparent 60%),var(--c-surface)}
+.dc-num{grid-row:span 2;font:800 2.4rem/1 var(--font-display);color:var(--team);min-width:2ch}
+.dc-code{font:800 1.35rem/1 var(--font-display);letter-spacing:.06em;display:flex;align-items:center;gap:8px}
+.dc-name{font-size:var(--fs-sm);color:var(--c-text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc-pts{grid-row:span 2;text-align:right}
+.dc-pts b{display:block;font:700 1.35rem/1 var(--font-mono)}
+.dc-pts small{font:500 var(--fs-2xs)/1 var(--font-mono);color:var(--c-text-3);letter-spacing:.12em}
+.dc-team{grid-column:2;display:flex;align-items:center;gap:6px;font:500 var(--fs-2xs)/1.2 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--c-text-3)}
+
+.profile-head{--team:#888;position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--sp-4);align-items:center;padding-bottom:var(--sp-4);margin-bottom:var(--sp-4);border-bottom:1px solid var(--c-line)}
+.ph-num{font:800 5.5rem/.8 var(--font-display);color:transparent;-webkit-text-stroke:2px var(--team);min-width:2ch}
+.ph-name{font-size:2.3rem;line-height:1}
+.ph-code{color:var(--team)}
+.ph-team{display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--c-text-2);font-size:var(--fs-sm)}
+.sub-h{font:700 .95rem/1 var(--font-display);letter-spacing:.1em;text-transform:uppercase;color:var(--c-text-2);margin:var(--sp-5) 0 var(--sp-3);display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.sub-h small{font:500 var(--fs-2xs)/1 var(--font-mono);color:var(--c-text-3);letter-spacing:.06em;text-transform:none}
+.form-strip{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;align-items:end;height:72px}
+.form-col{position:relative;height:100%;display:flex;align-items:flex-end}
+.form-col i{display:block;width:100%;background:var(--team);border-radius:2px 2px 0 0;min-height:3px;opacity:.85}
+.form-col.is-win i{background:var(--c-accent);opacity:1}
+.form-col.is-dnf i{background:repeating-linear-gradient(135deg,var(--c-bad) 0 3px,transparent 3px 6px);height:100%!important;opacity:.6}
+.form-col.is-off i{background:var(--c-surface-3)}
+.heat-table{min-width:0;width:max-content}
+.heat-table th{padding:8px 6px;text-align:center}
+.heat-table th:first-child{text-align:left;padding-left:12px}
+.heat-table td{padding:3px}
+.heat-table td:first-child{padding:6px 12px;font:600 var(--fs-2xs)/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--c-text-3)}
+.heat-cell{display:grid;place-items:center;width:38px;height:32px;border-radius:3px;font:700 var(--fs-xs)/1 var(--font-mono)}
+.heat-cell.is-dnf{background:repeating-linear-gradient(135deg,rgba(255,107,94,.28) 0 4px,transparent 4px 8px);color:var(--c-bad);font-size:10px}
+.heat-cell.is-off{color:var(--c-text-3);background:var(--c-surface-2)}
+.heat-legend{display:flex;align-items:center;gap:8px;margin-top:10px;font:500 var(--fs-2xs)/1 var(--font-mono);color:var(--c-text-3)}
+.heat-legend .ramp{width:140px;height:8px;border-radius:2px;background:linear-gradient(90deg,var(--c-accent),rgba(200,240,74,.12))}
+
+/* =========================================================
+   3 · PİSTLER
+   ========================================================= */
+.tracks-layout{display:grid;gap:var(--sp-5)}
+@media (min-width:1024px){.tracks-layout{grid-template-columns:270px minmax(0,1fr);align-items:start}}
+.track-aside{display:grid;gap:var(--sp-3);min-width:0}
+@media (min-width:1024px){.track-aside{position:sticky;top:calc(var(--header-h) + 16px)}}
+.track-list{list-style:none;margin:0;padding:0;display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+@media (min-width:1024px){.track-list{flex-direction:column;overflow-x:visible;overflow-y:auto;max-height:calc(100vh - var(--header-h) - 150px);padding-right:4px}}
+.track-item{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:center;width:100%;min-width:180px;padding:8px 10px;cursor:pointer;text-align:left;background:var(--c-surface);border:1px solid var(--c-line);border-radius:var(--r-sm);transition:border-color var(--dur-fast),background var(--dur-fast)}
+.track-item:hover{border-color:var(--c-line-strong)}
+.track-item[aria-pressed="true"]{border-color:var(--c-accent);background:linear-gradient(90deg,var(--c-accent-soft),transparent),var(--c-surface)}
+.track-item b{display:block;font:700 1rem/1.05 var(--font-display);letter-spacing:.05em;text-transform:uppercase}
+.track-item small{font:500 var(--fs-2xs)/1.2 var(--font-mono);color:var(--c-text-3);letter-spacing:.05em}
+.track-hero{display:grid;gap:var(--sp-5);grid-template-columns:1fr;align-items:center}
+@media (min-width:768px){.track-hero{grid-template-columns:220px minmax(0,1fr)}}
+.th-map{background:var(--c-surface-2);border:1px solid var(--c-line);border-radius:var(--r-md);padding:14px;max-width:260px}
+.th-info h3{font-size:2.4rem}
+.th-dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px;margin:var(--sp-4) 0 0}
+@media (min-width:600px){.th-dl{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.th-dl dt{font:500 var(--fs-2xs)/1.2 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--c-text-3)}
+.th-dl dd{margin:4px 0 0;font:700 1.1rem/1.1 var(--font-mono)}
+.compare-controls{display:grid;gap:var(--sp-3);grid-template-columns:1fr;align-items:end;margin:var(--sp-5) 0 var(--sp-4);padding:var(--sp-4);border:1px solid var(--c-line);border-radius:var(--r-md);background:var(--c-surface)}
+@media (min-width:768px){.compare-controls{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr)}}
+.ab-tag{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:3px;font:800 .72rem/1 var(--font-display);background:var(--c-text);color:var(--c-bg);margin-right:6px}
+.compare-head{display:grid;gap:var(--sp-3);grid-template-columns:1fr}
+@media (min-width:768px){.compare-head{grid-template-columns:minmax(0,1fr) minmax(200px,.8fr) minmax(0,1fr)}}
+.compare-panel{--team:#888;position:relative;padding:14px 16px;border:1px solid var(--c-line);border-top:3px solid var(--team);border-radius:var(--r-sm);background:var(--c-surface-2)}
+.cp-id{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.cp-id b{font:800 1.6rem/1 var(--font-display);letter-spacing:.06em}
+.cp-id span{font-size:var(--fs-sm);color:var(--c-text-2)}
+.cp-dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}
+.cp-dl dt{font:500 var(--fs-2xs)/1.2 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--c-text-3)}
+.cp-dl dd{margin:3px 0 0;font:700 1.05rem/1.1 var(--font-mono)}
+.compare-vs{display:grid;gap:8px;align-content:center;padding:12px 14px;border:1px dashed var(--c-line-strong);border-radius:var(--r-sm)}
+.compare-vs .vs-row{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:var(--fs-sm);color:var(--c-text-2)}
+.compare-vs .vs-row .delta{font-size:1.05rem}
+.vs-head{font:800 1.3rem/1 var(--font-display);letter-spacing:.1em;text-align:center;color:var(--c-text-3)}
+.sector-group{display:grid;gap:6px;padding:10px 0;border-bottom:1px solid var(--c-line)}
+.sector-group:last-child{border-bottom:0}
+.sector-head{display:flex;justify-content:space-between;align-items:baseline;font:700 .95rem/1 var(--font-display);letter-spacing:.1em}
+.gauges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-3)}
+.gauge{text-align:center}
+.gauge svg{width:100%;max-width:220px;height:auto;display:block;margin:0 auto}
+.gauge .g-track{fill:none;stroke:var(--c-surface-3);stroke-width:12;stroke-linecap:round}
+.gauge .g-val{fill:none;stroke-width:12;stroke-linecap:round;transition:stroke-dashoffset 1s var(--ease)}
+.gauge-num{font:700 1.8rem/1 var(--font-mono);margin-top:-36px}
+.gauge-num small{font-size:.75rem;color:var(--c-text-3);margin-left:4px}
+.gauge-who{margin-top:8px;font:700 .95rem/1 var(--font-display);letter-spacing:.08em}
+
+/* =========================================================
+   4 · PUAN DURUMU
+   ========================================================= */
+.standings-controls{display:flex;flex-wrap:wrap;gap:var(--sp-3);align-items:center;justify-content:space-between;margin-bottom:var(--sp-4)}
+.period-note{font:500 var(--fs-xs)/1.3 var(--font-mono);color:var(--c-text-3);letter-spacing:.04em}
+
+/* =========================================================
+   5 · TAKIMLAR
+   ========================================================= */
+.team-grid{display:grid;gap:var(--sp-4);grid-template-columns:1fr}
+@media (min-width:768px){.team-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1280px){.team-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.team-card{--team:#888;position:relative;display:grid;gap:var(--sp-3);padding:0 0 var(--sp-4);background:var(--c-surface-2);border:1px solid var(--c-line);border-radius:var(--r-md);overflow:hidden;transition:transform var(--dur) var(--ease),box-shadow var(--dur),border-color var(--dur)}
+.team-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-lift);border-color:var(--c-line-strong)}
+.tc-strip{height:8px;background:linear-gradient(90deg,var(--team) 0 70%,transparent 70%),repeating-linear-gradient(115deg,var(--team) 0 6px,transparent 6px 12px)}
+.tc-head{display:flex;align-items:center;gap:12px;padding:0 var(--sp-4)}
+.tc-head h3{font-size:1.5rem}
+.tc-car{font:500 var(--fs-2xs)/1.2 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--c-text-3);margin-top:3px}
+.tc-pos{margin-left:auto;font:800 1.5rem/1 var(--font-display);color:var(--c-text-3)}
+.tc-silhouette{padding:4px var(--sp-4) 0;background:linear-gradient(180deg,transparent 60%,rgba(255,255,255,.03) 60% 61%,transparent 61%)}
+.tc-silhouette svg{display:block;width:100%;height:auto}
+.tc-drivers{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 var(--sp-4)}
+.tc-driver{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:center;padding:8px 10px;border:1px solid var(--c-line);border-radius:var(--r-sm);text-decoration:none;background:var(--c-surface);transition:border-color var(--dur-fast)}
+.tc-driver:hover{border-color:var(--team)}
+.tc-driver .n{grid-row:span 2;font:800 1.6rem/1 var(--font-display);color:var(--team)}
+.tc-driver b{font:800 1.05rem/1 var(--font-display);letter-spacing:.06em}
+.tc-driver span{font:500 var(--fs-2xs)/1.3 var(--font-mono);color:var(--c-text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc-staff{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0;padding:0 var(--sp-4)}
+.tc-staff dt{font:500 var(--fs-2xs)/1.2 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--c-text-3)}
+.tc-staff dd{margin:3px 0 0;font-size:var(--fs-sm)}
+.tc-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;margin:0 var(--sp-4);background:var(--c-line);border:1px solid var(--c-line);border-radius:var(--r-sm);overflow:hidden}
+.tc-summary .stat{padding:9px 10px}
+.tc-summary .stat dd{font-size:1.25rem}
+.tc-spark{padding:0 var(--sp-4)}
+
+/* =========================================================
+   6 · YARIŞ ANALİZİ
+   ========================================================= */
+.race-controls{display:grid;gap:var(--sp-3);grid-template-columns:1fr;align-items:end;margin-bottom:var(--sp-4)}
+@media (min-width:768px){.race-controls{grid-template-columns:minmax(260px,420px) auto minmax(0,1fr)}}
+.race-nav{display:flex;gap:6px}
+.race-info{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding:10px 14px;border:1px solid var(--c-line);border-radius:var(--r-sm);background:var(--c-surface);min-height:44px;font:500 var(--fs-xs)/1.3 var(--font-mono);color:var(--c-text-2);letter-spacing:.04em}
+.race-info b{font:800 1.15rem/1 var(--font-display);letter-spacing:.06em;color:var(--c-text);text-transform:uppercase}
+.chip-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:var(--sp-3)}
+.chip{--team:#888;display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 10px;border:1px solid var(--c-line);border-radius:999px;background:var(--c-surface-2);cursor:pointer;font:700 .85rem/1 var(--font-display);letter-spacing:.06em;color:var(--c-text-3);transition:all var(--dur-fast)}
+.chip i{width:9px;height:9px;border-radius:50%;background:var(--c-surface-3);border:1px solid var(--team)}
+.chip[aria-pressed="true"]{color:var(--c-text);border-color:var(--team)}
+.chip[aria-pressed="true"] i{background:var(--team)}
+.chip-ctrl{font-family:var(--font-mono);font-weight:600;font-size:.72rem;letter-spacing:.06em;color:var(--c-text-2)}
+.ml-card .ml-head{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--sp-3);padding:var(--sp-3) var(--sp-4);border:1px solid rgba(124,196,255,.35);border-radius:var(--r-sm);background:linear-gradient(90deg,rgba(124,196,255,.08),transparent);margin-bottom:var(--sp-3)}
+.ml-mae{font:700 2.2rem/1 var(--font-mono);color:var(--c-info)}
+.ml-mae small{font-size:.8rem;color:var(--c-text-3);margin-left:4px}
+.ml-model{font:500 var(--fs-2xs)/1.5 var(--font-mono);letter-spacing:.06em;color:var(--c-text-3);text-transform:uppercase}
+.ml-warn{display:flex;gap:8px;align-items:flex-start;margin-top:var(--sp-3);padding:10px 12px;border-radius:var(--r-sm);background:rgba(255,192,77,.07);border:1px solid rgba(255,192,77,.35);font-size:var(--fs-xs);color:var(--c-text-2)}
+.ml-warn b{color:var(--c-warn);font-family:var(--font-mono);letter-spacing:.1em}
+.two-col{display:grid;gap:var(--sp-5);grid-template-columns:1fr}
+@media (min-width:1024px){.two-col{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cmp-pickers{display:grid;gap:var(--sp-3);grid-template-columns:1fr;margin-bottom:var(--sp-4)}
+@media (min-width:768px){.cmp-pickers{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end}}
+
+/* ---------- alt bilgi ---------- */
+.app-footer{max-width:var(--maxw);margin:0 auto;padding:var(--sp-5) var(--sp-5) calc(var(--sp-6));border-top:1px solid var(--c-line);color:var(--c-text-3);font-size:var(--fs-xs);display:flex;flex-wrap:wrap;gap:var(--sp-3);justify-content:space-between}
+
+/* ---------- duyarlı ---------- */
+@media (max-width:1359px){.header-tools .tool-label,.header-sample{display:none}.nav-link{padding:0 10px}}
+@media (max-width:1179px){
+  .main-nav{display:none}
+  .bottom-nav{display:grid}
+  body{padding-bottom:calc(var(--bottomnav-h) + env(safe-area-inset-bottom))}
+}
+@media (max-width:767px){
+  :root{--header-h:56px}
+  .app-header{padding:0 var(--sp-3);gap:var(--sp-2)}
+  .brand-word{font-size:1.3rem}
+  .brand-mark{width:24px}
+  .tool-label,.header-sample{display:none}
+  .select{padding-right:26px;font-size:.8rem}
+  .view{padding:var(--sp-5) var(--sp-3) var(--sp-7)}
+  .view-title{font-size:2.4rem}
+  .hero{padding:var(--sp-5) var(--sp-4)}
+  .lamp{width:16px;height:16px}
+  .light-col{padding:5px;gap:4px}
+  .panel{padding:var(--sp-3) var(--sp-4) var(--sp-4)}
+  .ph-num{font-size:3.8rem}
+  .ph-name{font-size:1.7rem}
+  .compare-vs{order:3}
+  .gauges{grid-template-columns:1fr 1fr}
+}
+@media (max-width:420px){
+  .tool-season .select{max-width:84px}
+  .tool-state .select{max-width:104px}
+}
+
+/* ---------- hareket azaltma ---------- */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.001ms!important;transition-delay:0s!important;scroll-behavior:auto!important}
+  .sl,.live-dot{animation:none!important}
+  .sk{animation:none!important}
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">İçeriğe atla</a>
+
+<header class="app-header">
+  <a class="brand" href="#/ana-sayfa" aria-label="PITWALL ana sayfa">
+    <svg class="brand-mark" viewBox="0 0 30 22" aria-hidden="true"><path d="M1 18 L11 18 L19 4 L29 4" fill="none" stroke="#c8f04a" stroke-width="3" stroke-linecap="square"/><path d="M1 12 L8 12" stroke="#eceef1" stroke-width="2"/><path d="M1 6 L12 6" stroke="#eceef1" stroke-width="2" opacity=".5"/></svg>
+    <span class="brand-word">PIT<b>WALL</b></span>
+  </a>
+  <nav class="main-nav" aria-label="Ana gezinme">
+    <a class="nav-link" href="#/ana-sayfa" data-route="home">Ana Sayfa</a>
+    <a class="nav-link" href="#/pilotlar" data-route="drivers">Pilotlar</a>
+    <a class="nav-link" href="#/pistler" data-route="tracks">Pistler</a>
+    <a class="nav-link" href="#/puan-durumu" data-route="standings">Puan Durumu</a>
+    <a class="nav-link" href="#/takimlar" data-route="teams">Takımlar</a>
+    <a class="nav-link" href="#/yaris-analizi" data-route="race">Yarış Analizi</a>
+  </nav>
+  <div class="header-tools">
+    <span class="sample-pill header-sample" title="Tüm veriler kurgusaldır">ÖRNEK VERİ</span>
+    <div class="tool tool-season">
+      <label class="tool-label" for="season-select">Sezon</label>
+      <select class="select" id="season-select">
+        <option value="2026">2026</option>
+        <option value="2025">2025</option>
+        <option value="2024">2024</option>
+      </select>
+    </div>
+    <div class="tool tool-state">
+      <label class="tool-label" for="state-select">Durum</label>
+      <select class="select" id="state-select" aria-describedby="state-help">
+        <option value="data">Canlı</option>
+        <option value="loading">Yükleniyor</option>
+        <option value="empty">Boş</option>
+        <option value="error">Hata</option>
+      </select>
+      <span id="state-help" class="sr-only">Tüm veri panellerinde ekran durumunu önizler</span>
+    </div>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <section class="view" id="view-home" data-view="home" aria-labelledby="home-h" hidden></section>
+  <section class="view" id="view-drivers" data-view="drivers" aria-labelledby="drivers-h" hidden></section>
+  <section class="view" id="view-tracks" data-view="tracks" aria-labelledby="tracks-h" hidden></section>
+  <section class="view" id="view-standings" data-view="standings" aria-labelledby="standings-h" hidden></section>
+  <section class="view" id="view-teams" data-view="teams" aria-labelledby="teams-h" hidden></section>
+  <section class="view" id="view-race" data-view="race" aria-labelledby="race-h" hidden></section>
+  <noscript><p style="padding:24px">PITWALL'un çalışması için JavaScript gerekir.</p></noscript>
+</main>
+
+<footer class="app-footer">
+  <p>PITWALL bağımsız bir veri bilimi arayüz prototipidir. Pilot, takım ve sonuç verilerinin tamamı <strong>kurgusal örnek veridir</strong>; resmi kurum ve markalarla ilişkisi yoktur.</p>
+  <p class="mono">v0.9 · build 2026.12</p>
+</footer>
+
+<nav class="bottom-nav" aria-label="Alt gezinme">
+  <a class="bn-link" href="#/ana-sayfa" data-route="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/></svg>Ana</a>
+  <a class="bn-link" href="#/pilotlar" data-route="drivers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 15a8 8 0 0 1 16-2v4H4z"/><path d="M10 13h10"/><path d="M4 19h16"/></svg>Pilot</a>
+  <a class="bn-link" href="#/pistler" data-route="tracks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19c-2-3 0-6 3-6s3-4 1-6 4-4 7-2 5 6 2 8-1 4 1 5-3 3-6 2-6 2-8-1z"/></svg>Pist</a>
+  <a class="bn-link" href="#/puan-durumu" data-route="standings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20V12h5v8M9 20V6h6v14M15 20v-9h5v9"/></svg>Puan</a>
+  <a class="bn-link" href="#/takimlar" data-route="teams"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg>Takım</a>
+  <a class="bn-link" href="#/yaris-analizi" data-route="race"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 17l5-6 4 3 4-7 5 5"/><path d="M3 21h18"/></svg>Analiz</a>
+</nav>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+
+<script>
+'use strict';
+/* =========================================================
+   Yardımcılar
+   ========================================================= */
+const RM = matchMedia('(prefers-reduced-motion: reduce)');
+const reduced = () => RM.matches;
+
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+const gauss = r => (r()+r()+r()+r()-2)*0.866; // ~N(0,0.5)
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+const sum = a => a.reduce((x,y)=>x+y,0);
+const avg = a => a.length ? sum(a)/a.length : NaN;
+const pick = (r,arr) => arr[Math.floor(r()*arr.length)];
+
+function h(tag,attrs,...kids){
+  const e=document.createElement(tag);
+  if(attrs)for(const[k,v]of Object.entries(attrs)){
+    if(v==null||v===false)continue;
+    if(k==='class')e.className=v;
+    else if(k==='html')e.innerHTML=v;
+    else if(k.startsWith('on')&&typeof v==='function')e.addEventListener(k.slice(2),v);
+    else e.setAttribute(k,v===true?'':String(v));
+  }
+  for(const kd of kids.flat(Infinity)){if(kd==null||kd===false)continue;e.append(kd.nodeType?kd:document.createTextNode(String(kd)))}
+  return e;
+}
+function S(tag,attrs,...kids){
+  const e=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  if(attrs)for(const[k,v]of Object.entries(attrs)){if(v!=null&&v!==false)e.setAttribute(k,String(v))}
+  for(const kd of kids.flat(Infinity)){if(kd==null)continue;e.append(kd.nodeType?kd:document.createTextNode(String(kd)))}
+  return e;
+}
+const svgFrom = str => {const d=document.createElement('div');d.innerHTML=str.trim();return d.firstElementChild};
+
+const fmtLap = s => {if(s==null||!isFinite(s))return '—';const m=Math.floor(s/60);return m+':'+(s-m*60).toFixed(3).padStart(6,'0')};
+const fmtLapShort = s => fmtLap(s).slice(0,-2);
+const fmtRaceTime = s => {const hh=Math.floor(s/3600),m=Math.floor((s%3600)/60),r=s%60;return hh+':'+String(m).padStart(2,'0')+':'+r.toFixed(3).padStart(6,'0')};
+const fmtSigned = (d,dec=3,u='s') => (d>0.0005?'+':d<-0.0005?'−':'±')+Math.abs(d).toFixed(dec)+u;
+const fmtNum = (n,dec=0) => isFinite(n)?n.toLocaleString('tr-TR',{minimumFractionDigits:dec,maximumFractionDigits:dec}):'—';
+const fmtDate = d => d.toLocaleDateString('tr-TR',{day:'numeric',month:'short',year:'numeric'});
+function deltaClass(d,lowerBetter=true){if(Math.abs(d)<0.0005)return 'delta delta-flat';return 'delta '+((d<0)===lowerBetter?'delta-good':'delta-bad')}
+
+function luminance(hex){const n=parseInt(hex.slice(1),16);const c=[n>>16&255,n>>8&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2]}
+function mix(hexA,hexB,t){const a=parseInt(hexA.slice(1),16),b=parseInt(hexB.slice(1),16);const ch=s=>Math.round(((a>>s)&255)*t+((b>>s)&255)*(1-t));return '#'+[16,8,0].map(s=>ch(s).toString(16).padStart(2,'0')).join('')}
+const inkFor = bg => {const L=luminance(bg);return (L+.05)/(.0034+.05) >= (1.05)/(L+.05) ? '#0a0b0d' : '#eceef1'};
+
+/* =========================================================
+   ÖRNEK VERİ (kurgusal)
+   ========================================================= */
+const TEAMS=[
+  {id:'VNT',name:'Vantor Racing',color:'#3b6cf6',car:'VR-26',principal:'Helena Strand',tech:'Marco Ilić',base:.915},
+  {id:'RSS',name:'Scuderia Rossaro',color:'#e5483d',car:'SR-26e',principal:'Paolo Venturi',tech:'Ines Rocha',base:.902},
+  {id:'ARW',name:'Arrowline GP',color:'#1fc7b6',car:'A-26',principal:'Graham Pike',tech:'Yuna Sato',base:.884},
+  {id:'KST',name:'Kestrel Motorsport',color:'#ff8a1f',car:'K9',principal:'Claire Moreau',tech:'Dev Patel',base:.909},
+  {id:'HLD',name:'Halden F1',color:'#2fa865',car:'HD-04',principal:'Erik Halden',tech:'Selin Aksoy',base:.812},
+  {id:'LMN',name:'Lumen Racing',color:'#e85fb0',car:'LX-2',principal:'Rafael Ortiz',tech:'Hanna Berg',base:.772},
+  {id:'NRG',name:'Northgate',color:'#9a8cff',car:'NG-26',principal:'Owen Rhys',tech:'Lena Vogt',base:.786},
+  {id:'CRV',name:'Corvane',color:'#aab2bd',car:'CV-11',principal:'Mads Kjær',tech:'Ana Pires',base:.728},
+  {id:'ATL',name:'Atlas Racing',color:'#5ab8ff',car:'AT-03',principal:'Grace Lin',tech:'Tomasz Nowak',base:.744},
+  {id:'SLN',name:'Solenne F1',color:'#d9a92b',car:'SL-5',principal:'Julien Arnaud',tech:'Kemal Doğan',base:.706}
+];
+const DRIVERS=[
+  {num:4,code:'MRL',name:'Elias Marlow',cc:'GBR',team:'VNT',sk:.030},
+  {num:27,code:'VAL',name:'Tomás Vale',cc:'ESP',team:'VNT',sk:.004},
+  {num:16,code:'FER',name:'Luca Ferrandi',cc:'ITA',team:'RSS',sk:.022},
+  {num:8,code:'BRE',name:'Noah Brecht',cc:'GER',team:'RSS',sk:.012},
+  {num:11,code:'ARA',name:'Kenji Arata',cc:'JPN',team:'ARW',sk:.018},
+  {num:31,code:'LIN',name:'Sami Lindqvist',cc:'FIN',team:'ARW',sk:.006},
+  {num:7,code:'DUV',name:'Oscar Duval',cc:'FRA',team:'KST',sk:.026},
+  {num:22,code:'RUI',name:'Mateo Ruiz',cc:'MEX',team:'KST',sk:.014},
+  {num:3,code:'KAY',name:'Arda Kaya',cc:'TUR',team:'HLD',sk:.020},
+  {num:44,code:'ORO',name:'Liam O’Rourke',cc:'IRL',team:'HLD',sk:.000},
+  {num:19,code:'SAN',name:'Felipe Sant',cc:'BRA',team:'LMN',sk:.012},
+  {num:55,code:'PET',name:'Ivo Petrov',cc:'BUL',team:'LMN',sk:-.004},
+  {num:12,code:'WEL',name:'Jonah Wells',cc:'AUS',team:'NRG',sk:.010},
+  {num:6,code:'LEM',name:'Pierre Lemaire',cc:'MON',team:'NRG',sk:.002},
+  {num:23,code:'HOL',name:'Anders Holm',cc:'DEN',team:'CRV',sk:.008},
+  {num:9,code:'COS',name:'Rafael Costa',cc:'POR',team:'CRV',sk:-.006},
+  {num:14,code:'CLA',name:'Ethan Clarke',cc:'CAN',team:'ATL',sk:.006},
+  {num:21,code:'NAK',name:'Riku Nakamura',cc:'JPN',team:'ATL',sk:-.002},
+  {num:30,code:'NER',name:'Dario Neri',cc:'ITA',team:'SLN',sk:.004},
+  {num:2,code:'AKE',name:'Sven Åkers',cc:'SWE',team:'SLN',sk:-.008}
+];
+// id, GP, pist, ülke, tur, km, baz tur (s), hız tuzağı tavanı
+const TRACKS=[
+  ['AUS','Avustralya','Albert Park','AUS',58,5.278,80.2,322],
+  ['CHN','Çin','Şanghay','CHN',56,5.451,94.5,328],
+  ['JPN','Japonya','Suzuka','JPN',53,5.807,92.1,318],
+  ['BHR','Bahreyn','Sahir','BHR',57,5.412,94.8,326],
+  ['SAU','Suudi Arabistan','Cidde Corniche','SAU',50,6.174,90.9,338],
+  ['MIA','Miami','Miami Autodrome','USA',57,5.412,90.6,330],
+  ['CAN','Kanada','Gilles Villeneuve','CAN',70,4.361,75.4,334],
+  ['MON','Monako','Monte Carlo','MON',78,3.337,74.9,291],
+  ['ESP','İspanya','Barselona-Katalonya','ESP',66,4.657,78.2,320],
+  ['AUT','Avusturya','Spielberg','AUT',71,4.318,67.9,328],
+  ['GBR','Britanya','Silverstone','GBR',52,5.891,89.3,325],
+  ['BEL','Belçika','Spa-Francorchamps','BEL',44,7.004,107.2,336],
+  ['HUN','Macaristan','Hungaroring','HUN',70,4.381,79.6,310],
+  ['NED','Hollanda','Zandvoort','NED',72,4.259,73.4,314],
+  ['ITA','İtalya','Monza','ITA',53,5.793,82.1,352],
+  ['MAD','Madrid','Madring','ESP',57,5.474,86.0,327],
+  ['AZE','Azerbaycan','Bakü Şehir','AZE',51,6.003,105.0,344],
+  ['SGP','Singapur','Marina Bay','SGP',62,4.940,95.5,309],
+  ['USA','ABD','Austin','USA',56,5.513,98.2,324],
+  ['MEX','Meksika','Hermanos Rodríguez','MEX',71,4.304,80.3,340],
+  ['BRA','Brezilya','Interlagos','BRA',71,4.309,72.4,327],
+  ['LVG','Las Vegas','Las Vegas Strip','USA',50,6.201,95.8,345],
+  ['QAT','Katar','Lusail','QAT',57,5.419,85.1,323],
+  ['ABU','Abu Dabi','Yas Marina','UAE',58,5.281,86.7,326]
+].map(([id,gp,circuit,cc,laps,km,base,vmax])=>({id,gp,circuit,cc,laps,km,base,vmax}));
+
+const YEARS=[2026,2025,2024];
+const CANCELLED={2024:[6]};          // 2024 · R7 iptal → "veri yok" durumu
+const PTS=[25,18,15,12,10,8,6,4,2,1];
+const CNAME={S:'Yumuşak',M:'Orta',H:'Sert',I:'Ara',W:'Islak'};
+const COMP_OFF={S:-.55,M:0,H:.42}, DEG={S:.05,M:.032,H:.021};
+
+const teamById = id => TEAMS.find(t=>t.id===id);
+const drvByCode = c => DRIVERS.find(d=>d.code===c);
+const trackById = id => TRACKS.find(t=>t.id===id);
+const teamDrivers = id => DRIVERS.filter(d=>d.team===id);
+
+const SEASON={};
+function getSeason(y){
+  if(SEASON[y])return SEASON[y];
+  const r=mulberry32(y*7919+13);
+  const tf={},tt={},ds={};
+  TEAMS.forEach(t=>{tf[t.id]=.82+(t.base-.82)*.3+(r()-.5)*.035;tt[t.id]=(r()-.5)*.0028});
+  DRIVERS.forEach(d=>{ds[d.code]=d.sk+(r()-.5)*.03});
+  const races=TRACKS.map((t,i)=>{
+    const date=new Date(y,2,8+i*11);
+    if((CANCELLED[y]||[]).includes(i))return{round:i+1,track:t,date,cancelled:true,results:[]};
+    const rr=mulberry32(y*1009+i*7919+3);
+    const ent=DRIVERS.map(d=>({d,perf:tf[d.team]+tt[d.team]*i+ds[d.code]+(rr()-.5)*.03}));
+    ent.forEach(e=>{e.q=e.perf+gauss(rr)*.03});
+    [...ent].sort((a,b)=>b.q-a.q).forEach((e,k)=>{e.grid=k+1});
+    ent.forEach(e=>{e.rs=e.perf+gauss(rr)*.055-e.grid*.0015;e.dnf=rr()<.045;e.dnfLap=e.dnf?Math.floor(3+rr()*(t.laps-8)):null});
+    const fin=ent.filter(e=>!e.dnf).sort((a,b)=>b.rs-a.rs);
+    const out=ent.filter(e=>e.dnf).sort((a,b)=>b.dnfLap-a.dnfLap);
+    const results=[...fin,...out].map((e,k)=>({code:e.d.code,team:e.d.team,grid:e.grid,pos:e.dnf?null:k+1,order:k+1,dnf:e.dnf,dnfLap:e.dnfLap,points:e.dnf?0:(PTS[k]||0)}));
+    return{round:i+1,track:t,date,results};
+  });
+  return SEASON[y]={year:y,races};
+}
+function lastRound(y){const rs=getSeason(y).races;for(let i=rs.length-1;i>=0;i--)if(!rs[i].cancelled)return i+1;return 1}
+function completedCount(y,upto=24){return getSeason(y).races.slice(0,upto).filter(r=>!r.cancelled).length}
+
+const ST_CACHE={};
+function standings(y,kind,upto=24){
+  const key=y+kind+upto;if(ST_CACHE[key])return ST_CACHE[key];
+  const s=getSeason(y);
+  const ids=kind==='driver'?DRIVERS.map(d=>d.code):TEAMS.map(t=>t.id);
+  const calc=u=>{
+    const o={};ids.forEach(i=>o[i]={id:i,pts:0,wins:0,pods:0,best:99});
+    s.races.slice(0,u).forEach(rc=>rc.results.forEach(x=>{const k=kind==='driver'?x.code:x.team;const e=o[k];e.pts+=x.points;if(x.pos===1)e.wins++;if(x.pos&&x.pos<=3)e.pods++;if(x.pos)e.best=Math.min(e.best,x.pos)}));
+    return Object.values(o).sort((a,b)=>b.pts-a.pts||b.wins-a.wins||a.best-b.best||(a.id<b.id?-1:1)).map((e,k)=>({...e,pos:k+1}));
+  };
+  const cur=calc(upto);
+  let li=upto-1;while(li>=0&&s.races[li].cancelled)li--;
+  const prev=li>0?calc(li):null;
+  cur.forEach(o=>{o.prevPos=prev?prev.find(p=>p.id===o.id).pos:o.pos});
+  return ST_CACHE[key]=cur;
+}
+function cumulative(y,kind,id){
+  let acc=0;return getSeason(y).races.map(rc=>{rc.results.forEach(x=>{if((kind==='driver'?x.code:x.team)===id)acc+=x.points});return acc});
+}
+function perRacePoints(y,kind,id){
+  return getSeason(y).races.map(rc=>rc.cancelled?null:sum(rc.results.filter(x=>(kind==='driver'?x.code:x.team)===id).map(x=>x.points)));
+}
+function driverStats(y,code){
+  let starts=0,wins=0,pods=0,pts=0,dnfs=0;const fins=[],grids=[];
+  getSeason(y).races.forEach(rc=>{if(rc.cancelled)return;const x=rc.results.find(r=>r.code===code);starts++;pts+=x.points;grids.push(x.grid);if(x.dnf)dnfs++;else{fins.push(x.pos);if(x.pos===1)wins++;if(x.pos<=3)pods++}});
+  return{starts,wins,pods,pts,dnfs,avgFin:avg(fins),avgGrid:avg(grids)};
+}
+
+/* ---- yarış detayı: tur, sektör, lastik, pit (tembel üretim) ---- */
+const DETAIL={};
+function getDetail(y,round){
+  const key=y+'-'+round;if(DETAIL[key]!==undefined)return DETAIL[key];
+  const rc=getSeason(y).races[round-1];
+  if(!rc||rc.cancelled)return DETAIL[key]=null;
+  const t=rc.track,L=t.laps,r=mulberry32(y*31337+round*101+7);
+  const q=mulberry32(hashStr(t.id));const a=.29+q()*.08,b=.31+q()*.08;const ratios=[a,b,1-a-b];
+  const rows=rc.results.map(x=>{
+    const pace=t.base+(x.order-1)*.052+gauss(r)*.07;
+    const two=r()<.45;
+    const comps=two?pick(r,[['M','H','M'],['S','M','H'],['M','H','S'],['S','H','M']]):pick(r,[['M','H'],['S','H'],['H','M'],['M','H']]);
+    const plan=two?[Math.round(L*(.25+r()*.08)),Math.round(L*(.58+r()*.1))]:[Math.round(L*(.34+r()*.2))];
+    const last=x.dnf?x.dnfLap:L;
+    const pits=plan.filter(p=>p<last);
+    const laps=[];let stint=0,age=0;
+    for(let l=1;l<=L;l++){
+      if(l>last){laps.push(null);continue}
+      const c=comps[stint];age++;
+      let v=pace+COMP_OFF[c]+DEG[c]*age-.05*l+gauss(r)*.2;
+      if(l===1)v+=3.6+x.grid*.16;
+      const pit=pits.includes(l);
+      if(pit)v+=20.5+r()*1.6;
+      laps.push({t:v,c,pit});
+      if(pit){stint++;age=0}
+    }
+    const stints=[];let from=1;
+    pits.concat([last]).forEach((p,i)=>{stints.push({c:comps[i],from,to:p});from=p+1});
+    const clean=laps.filter((o,i)=>o&&!o.pit&&i>0).map(o=>o.t);
+    const best=Math.min(...clean);
+    const sectors=ratios.map(k=>best*k+gauss(r)*.035);
+    const speed=t.vmax-6+(1-(x.order-1)/19)*8+gauss(r)*2.6;
+    const pitStops=pits.map(p=>({lap:p,still:2.05+Math.abs(gauss(r))*.6+(r()<.07?2.4+r()*2.8:0),lane:18.5+r()*3.5}));
+    const total=x.dnf?null:sum(laps.map(o=>o.t));
+    return{...x,laps,stints,best,sectors,speed,pitStops,total};
+  });
+  const win=rows[0];let prev=0;
+  rows.forEach((row,k)=>{
+    if(row.dnf){row.gapTxt='DNF · T'+row.dnfLap;return}
+    if(k===0){row.gap=0;row.gapTxt=fmtRaceTime(row.total);return}
+    const g=Math.max(prev+.3+r()*.9,row.total-win.total);prev=g;row.gap=g;
+    row.gapTxt=g>t.base?'+'+Math.floor(g/t.base)+' Tur':'+'+g.toFixed(3)+'s';
+  });
+  const fastest=rows.filter(x=>isFinite(x.best)).reduce((m,x)=>x.best<m.best?x:m);
+  return DETAIL[key]={y,round,rc,t,rows,fastest,ratios};
+}
+
+/* ---- ML tahmini (simüle edilmiş gradyan artırma) ---- */
+function predict(y,round){
+  const s=getSeason(y),rc=s.races[round-1];if(!rc||rc.cancelled)return null;
+  const r=mulberry32(y*977+round*13);
+  const prevRaces=s.races.slice(0,round-1).filter(x=>!x.cancelled).slice(-3);
+  const form=DRIVERS.map(d=>({code:d.code,v:prevRaces.length?avg(prevRaces.map(p=>p.results.find(x=>x.code===d.code).points)):TEAMS.indexOf(teamById(d.team))*-1}));
+  form.sort((a,b)=>b.v-a.v).forEach((f,k)=>f.rank=k+1);
+  const rows=rc.results.map(x=>({code:x.code,team:x.team,actual:x.dnf?null:x.pos,score:.56*x.grid+.44*form.find(f=>f.code===x.code).rank+gauss(r)*1.4}));
+  rows.sort((a,b)=>a.score-b.score).forEach((o,k)=>o.pred=k+1);
+  const fin=rows.filter(o=>o.actual);
+  const mae=avg(fin.map(o=>Math.abs(o.pred-o.actual)));
+  const top3hit=rows.filter(o=>o.pred<=3&&o.actual&&o.actual<=3).length;
+  return{rows,mae,top3hit};
+}
+const MAE_CACHE={};
+function seasonMAE(y){if(MAE_CACHE[y]!=null)return MAE_CACHE[y];const v=avg(getSeason(y).races.filter(x=>!x.cancelled).map(x=>predict(y,x.round).mae));return MAE_CACHE[y]=v}
+
+/* ---- pist şeması (kurgusal, sade) ---- */
+function trackPath(id){
+  const r=mulberry32(hashStr(id)*3+1),N=14,pts=[];
+  const p1=r()*6.28,p2=r()*6.28,p3=r()*6.28,sx=.8+r()*.4,sy=.8+r()*.35;
+  for(let i=0;i<N;i++){
+    const a=i/N*Math.PI*2;
+    const rad=.6+.2*Math.sin(2*a+p1)+.11*Math.sin(3*a+p2)+.06*Math.sin(5*a+p3)+(r()-.5)*.1;
+    pts.push([100+Math.cos(a)*rad*78*sx,100+Math.sin(a)*rad*78*sy]);
+  }
+  let d='M'+pts[0][0].toFixed(1)+' '+pts[0][1].toFixed(1);
+  for(let i=0;i<N;i++){
+    const p0=pts[(i-1+N)%N],p1_=pts[i],p2_=pts[(i+1)%N],p3_=pts[(i+2)%N];
+    const c1=[p1_[0]+(p2_[0]-p0[0])/6,p1_[1]+(p2_[1]-p0[1])/6],c2=[p2_[0]-(p3_[0]-p1_[0])/6,p2_[1]-(p3_[1]-p1_[1])/6];
+    d+=` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2_[0].toFixed(1)} ${p2_[1].toFixed(1)}`;
+  }
+  return{d:d+'Z',start:pts[0]};
+}
+function trackSVG(id,{animate=false,label}={}){
+  const {d,start}=trackPath(id);
+  const car=animate&&!reduced()?`<circle r="5" class="trk-car"><animateMotion dur="7s" repeatCount="indefinite" path="${d}"/></circle>`:'';
+  const aria=label?`role="img" aria-label="${label}"`:'aria-hidden="true"';
+  return svgFrom(`<svg class="track-svg" viewBox="0 0 200 200" ${aria}><path class="trk-base" d="${d}" stroke-width="14"/><path class="trk-line" d="${d}" stroke-width="3"/><rect class="trk-start" x="${(start[0]-7).toFixed(1)}" y="${(start[1]-2).toFixed(1)}" width="14" height="4"/>${car}</svg>`);
+}
+/* ---- sade araç silueti ---- */
+function carSVG(t){
+  return svgFrom(`<svg viewBox="0 0 260 70" role="img" aria-label="${t.car} araç silueti"><rect x="6" y="49" width="40" height="5" rx="1" fill="${t.color}"/><path d="M12 47 C46 45 78 42 104 35 L126 32 C132 24 141 20 151 20 L160 20 C166 25 170 31 179 33 L222 35 L228 30 L228 48 L12 52 Z" fill="${t.color}"/><path d="M60 46 L200 43" stroke="#0a0b0d" stroke-width="2" opacity=".35"/><path d="M127 32 Q138 16 158 21" fill="none" stroke="#eceef1" stroke-width="3" stroke-linecap="round"/><rect x="224" y="14" width="28" height="7" rx="1" fill="${t.color}"/><rect x="246" y="14" width="6" height="34" fill="${t.color}" opacity=".8"/><circle cx="54" cy="50" r="14" fill="#0a0b0d" stroke="#3b414b" stroke-width="3"/><circle cx="206" cy="50" r="15" fill="#0a0b0d" stroke="#3b414b" stroke-width="3"/><circle cx="54" cy="50" r="4" fill="#3b414b"/><circle cx="206" cy="50" r="4" fill="#3b414b"/></svg>`);
+}
+const monogram = (t,size='') => h('span',{class:'monogram'+(size?' monogram-'+size:''),style:'--team:'+t.color,'aria-hidden':'true'},t.id);
+const sampleBadge = () => h('span',{class:'badge-sample'},'ÖRNEK VERİ');
+function sparkline(values,color,label){
+  const vals=values.map(v=>v==null?0:v),mx=Math.max(1,...vals),n=vals.length;
+  const pts=vals.map((v,i)=>`${(i/(n-1||1)*200).toFixed(1)},${(38-v/mx*34).toFixed(1)}`).join(' ');
+  return svgFrom(`<svg class="spark" viewBox="0 0 200 40" preserveAspectRatio="none" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}><polyline points="0,38 ${pts} 200,38" fill="${color}" opacity=".12"/><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`);
+}
+function stat(label,val,dec=0,suffix=''){
+  return h('div',{class:'stat'},h('dt',null,label),h('dd',null,h('span',{class:'num','data-count':isFinite(val)?val:'','data-dec':dec,'data-suffix':suffix},isFinite(val)?'0':'—')));
+}
+
+/* =========================================================
+   UI çekirdeği: tooltip, sayaç, panel durumları
+   ========================================================= */
+const tipEl=document.getElementById('tip');
+function showTip(t){
+  tipEl.textContent=t.dataset.tip;tipEl.hidden=false;
+  const b=t.getBoundingClientRect(),w=tipEl.offsetWidth,hh=tipEl.offsetHeight;
+  let x=b.left+b.width/2-w/2,y=b.top-hh-8;
+  if(y<8)y=b.bottom+8;
+  tipEl.style.left=clamp(x,8,innerWidth-w-8)+'px';tipEl.style.top=y+'px';
+}
+document.addEventListener('pointerover',e=>{const t=e.target.closest('[data-tip]');if(t)showTip(t)});
+document.addEventListener('pointerout',e=>{const t=e.target.closest('[data-tip]');if(t&&!t.contains(e.relatedTarget))tipEl.hidden=true});
+document.addEventListener('focusin',e=>{const t=e.target.closest&&e.target.closest('[data-tip]');if(t)showTip(t)});
+document.addEventListener('focusout',()=>{tipEl.hidden=true});
+addEventListener('scroll',()=>{tipEl.hidden=true},{passive:true});
+
+function countUp(root){
+  root.querySelectorAll('[data-count]').forEach(el=>{
+    const raw=el.dataset.count;if(raw===''){el.textContent='—';return}
+    const to=parseFloat(raw),dec=+(el.dataset.dec||0),suf=el.dataset.suffix||'';
+    const f=v=>fmtNum(v,dec)+suf;
+    if(reduced()){el.textContent=f(to);return}
+    const t0=performance.now(),D=900;
+    const tick=now=>{const k=Math.min(1,(now-t0)/D),e=1-Math.pow(1-k,3);el.textContent=f(to*e);if(k<1)requestAnimationFrame(tick)};
+    requestAnimationFrame(tick);
+  });
+}
+
+const ICON={
+  empty:'<svg class="state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 18h16M6 18V9l6-4 6 4v9"/><path d="M10 13h4"/></svg>',
+  error:'<svg class="state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg>'
+};
+function stateLoading(){
+  return h('div',{class:'state state-loading',role:'status','aria-label':'Veriler yükleniyor'},
+    h('span',{class:'sk sk-40'}),h('span',{class:'sk sk-lg'}),
+    h('div',{class:'sk-row'},h('span',{class:'sk sk-md'}),h('span',{class:'sk sk-md'}),h('span',{class:'sk sk-md'})),
+    h('span',{class:'sk sk-80'}),h('span',{class:'sk sk-60'}),h('span',{class:'sr-only'},'Yükleniyor…'));
+}
+function stateEmpty(msg){
+  return h('div',{class:'state state-empty',role:'status'},svgFrom(ICON.empty),h('p',{class:'state-title'},msg||'Bu yarış için veri yok'),h('p',{class:'state-msg'},'Seçimi değiştirin ya da farklı bir sezon deneyin.'));
+}
+function stateError(onRetry){
+  return h('div',{class:'state state-error',role:'alert'},svgFrom(ICON.error),h('p',{class:'state-title'},'Veri kaynağına ulaşılamadı'),h('p',{class:'state-msg'},'Telemetri akışı zaman aşımına uğradı. Bağlantı geri geldiğinde panel yeniden yüklenir.'),h('button',{type:'button',class:'btn btn-primary btn-sm',onclick:onRetry},'↻ Tekrar dene'));
+}
+
+const PANELS={};let PREVIEW='data';
+function panel(id,{title,sub,render,empty,cls='',sample=true,tools}){
+  const el=h('section',{class:'panel '+cls,'data-panel':id,'aria-labelledby':id+'-t'},
+    h('header',{class:'panel-head'},
+      h('div',null,h('h3',{class:'panel-title',id:id+'-t'},title),sub?h('p',{class:'panel-sub'},sub):null),
+      h('div',{class:'panel-tools'},tools||null,sample?sampleBadge():null)),
+    h('div',{class:'panel-body'}));
+  PANELS[id]={el,render,empty,override:null};
+  return el;
+}
+function renderPanel(id){
+  const p=PANELS[id];if(!p)return;
+  const body=p.el.querySelector('.panel-body');
+  const st=p.override==='data'?null:(p.override||(PREVIEW!=='data'?PREVIEW:null));
+  body.textContent='';body.removeAttribute('aria-busy');p.el.dataset.state=st||'data';
+  if(st==='loading'){body.setAttribute('aria-busy','true');body.append(stateLoading());return}
+  if(st==='empty'){body.append(stateEmpty(typeof p.empty==='function'?p.empty():p.empty));return}
+  if(st==='error'){body.append(stateError(()=>retryPanel(id)));return}
+  const res=p.render(body);
+  if(res==='empty'){body.textContent='';p.el.dataset.state='empty';body.append(stateEmpty(typeof p.empty==='function'?p.empty():p.empty));return}
+  countUp(body);
+}
+function retryPanel(id){
+  const p=PANELS[id];p.override='loading';renderPanel(id);
+  setTimeout(()=>{p.override='data';renderPanel(id);const b=p.el.querySelector('.panel-title');b&&b.setAttribute('tabindex','-1');},750);
+}
+const renderPanels = ids => ids.forEach(renderPanel);
+
+/* ---- segmentli kontrol (radio) ---- */
+function segmented({items,value,label,onChange,role='radio'}){
+  const g=h('div',{class:'seg',role:role==='tab'?'tablist':'radiogroup','aria-label':label});
+  const btns=items.map(it=>h('button',{type:'button',class:'seg-btn',role,id:it.id||null,'aria-controls':it.controls||null,onclick:()=>set(it.value,true)},it.label,it.small?h('small',null,it.small):null));
+  function set(v,fire){
+    value=v;
+    btns.forEach((b,i)=>{const on=items[i].value===v;b.setAttribute(role==='tab'?'aria-selected':'aria-checked',String(on));b.tabIndex=on?0:-1});
+    if(fire&&onChange)onChange(v);
+  }
+  g.addEventListener('keydown',e=>{
+    const i=items.findIndex(it=>it.value===value);let j=null;
+    if(e.key==='ArrowRight'||e.key==='ArrowDown')j=(i+1)%items.length;
+    if(e.key==='ArrowLeft'||e.key==='ArrowUp')j=(i-1+items.length)%items.length;
+    if(e.key==='Home')j=0;if(e.key==='End')j=items.length-1;
+    if(j!=null){e.preventDefault();set(items[j].value,true);btns[j].focus()}
+  });
+  g.append(...btns);set(value,false);g.set=v=>set(v,false);
+  return g;
+}
+
+/* ---- aramalı seçici (combobox) ---- */
+let comboSeq=0;
+function combo({label,labelPrefix,getOptions,value,onChange,placeholder}){
+  const id='cb'+(++comboSeq);
+  const input=h('input',{id:id+'-in',class:'combo-input',type:'text',role:'combobox','aria-expanded':'false','aria-controls':id+'-lb','aria-autocomplete':'list',autocomplete:'off',spellcheck:'false',placeholder:placeholder||'Ara…'});
+  const sw=h('span',{class:'combo-swatch','aria-hidden':'true'});
+  const lb=h('ul',{id:id+'-lb',class:'combo-list',role:'listbox','aria-label':label,hidden:true});
+  let cur=value,active=-1,filtered=[];
+  const find=v=>getOptions().find(o=>o.value===v);
+  function sync(){const o=find(cur);input.value=o?o.label:'';sw.style.background=o&&o.color?o.color:'transparent'}
+  function open(q){
+    const ql=(q||'').toLocaleLowerCase('tr');
+    filtered=getOptions().filter(o=>!ql||(o.label+' '+(o.sub||'')+' '+(o.keys||'')).toLocaleLowerCase('tr').includes(ql));
+    lb.textContent='';
+    filtered.forEach((o,i)=>lb.append(h('li',{id:id+'-o'+i,role:'option',class:'combo-opt','aria-selected':String(o.value===cur),onmousedown:e=>{e.preventDefault();choose(o.value)}},
+      h('span',{class:'combo-swatch',style:'background:'+(o.color||'transparent'),'aria-hidden':'true'}),h('span',{class:'combo-opt-label'},o.label),o.sub?h('span',{class:'combo-opt-sub'},o.sub):null)));
+    if(!filtered.length)lb.append(h('li',{class:'combo-none'},'Sonuç bulunamadı'));
+    lb.hidden=false;input.setAttribute('aria-expanded','true');
+    setActive(q?0:filtered.findIndex(o=>o.value===cur));
+  }
+  function close(){lb.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');active=-1}
+  function setActive(i){
+    active=i;[...lb.children].forEach((li,j)=>li.classList.toggle('is-active',j===i));
+    const li=lb.children[i];
+    if(i>=0&&li&&filtered[i]){input.setAttribute('aria-activedescendant',li.id);if(li.offsetTop<lb.scrollTop)lb.scrollTop=li.offsetTop;else if(li.offsetTop+li.offsetHeight>lb.scrollTop+lb.clientHeight)lb.scrollTop=li.offsetTop+li.offsetHeight-lb.clientHeight}
+    else input.removeAttribute('aria-activedescendant');
+  }
+  function choose(v){const changed=v!==cur;cur=v;sync();close();if(changed&&onChange)onChange(v)}
+  input.addEventListener('focus',()=>{input.select();open('')});
+  input.addEventListener('click',()=>{if(lb.hidden)open('')});
+  input.addEventListener('input',()=>open(input.value));
+  input.addEventListener('keydown',e=>{
+    if(e.key==='ArrowDown'){e.preventDefault();if(lb.hidden)open('');else setActive(Math.min(active+1,filtered.length-1))}
+    else if(e.key==='ArrowUp'){e.preventDefault();setActive(Math.max(active-1,0))}
+    else if(e.key==='Enter'){if(!lb.hidden&&active>=0&&filtered[active]){e.preventDefault();choose(filtered[active].value)}}
+    else if(e.key==='Escape'){if(!lb.hidden){e.preventDefault();close();sync()}}
+    else if(e.key==='Tab'){close();sync()}
+  });
+  input.addEventListener('blur',()=>setTimeout(()=>{close();sync()},120));
+  const lab=h('label',{class:'field-label',for:id+'-in'},labelPrefix?h('span',{class:'ab-tag','aria-hidden':'true'},labelPrefix):null,label);
+  const wrap=h('div',{class:'combo field'},lab,h('div',{class:'combo-field'},sw,input,svgFrom('<svg class="combo-chev" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>')),lb);
+  sync();
+  wrap.setValue=v=>{cur=v;sync()};wrap.getValue=()=>cur;
+  return wrap;
+}
+function selectField(id,label,opts,value,onChange){
+  return h('div',{class:'field'},h('label',{class:'field-label',for:id},label),
+    h('select',{id,class:'select',onchange:e=>onChange(e.target.value)},opts.map(o=>h('option',{value:o.v,selected:o.v===value},o.l))));
+}
+
+/* =========================================================
+   Grafikler
+   ========================================================= */
+const RO=new ResizeObserver(entries=>{for(const e of entries){const el=e.target,w=Math.round(e.contentRect.width);if(el._redraw&&w>0&&w!==el._w){el._w=w;el._redraw(false)}}});
+
+function lineChart(host,opt){
+  host.classList.add('chart');host.tabIndex=0;host.setAttribute('role','img');
+  host.setAttribute('aria-label',(opt.aria||'Çizgi grafik')+'. Değerleri okumak için sol ve sağ ok tuşlarını kullanın.');
+  let idx=-1;
+  function draw(anim){
+    const W=Math.max(260,Math.round(host.clientWidth||0)),H=opt.height||260,m={l:opt.ml||58,r:14,t:14,b:28};
+    const n=opt.x.length,ser=opt.series.filter(s=>!s.hidden);
+    host.textContent='';
+    const vals=[];ser.forEach(s=>s.values.forEach(v=>{if(v!=null&&isFinite(v))vals.push(v)}));
+    if(!vals.length||!n){host.append(h('div',{class:'chart-empty'},opt.emptyText||'Gösterilecek seri seçilmedi'));host._setIdx=null;return}
+    let lo=Math.min(...vals),hi=Math.max(...vals);
+    if(opt.zero){lo=Math.min(lo,0);hi=Math.max(hi,0)}
+    const pad=(hi-lo)*.08||1;if(opt.yMin==null)lo-=pad;else lo=opt.yMin;hi+=pad;
+    const iw=W-m.l-m.r,ih=H-m.t-m.b,stepW=iw/Math.max(1,n-1);
+    const X=i=>m.l+(n<=1?iw/2:i*stepW),Y=v=>m.t+(1-(v-lo)/(hi-lo))*ih;
+    const svg=S('svg',{width:W,height:H,viewBox:`0 0 ${W} ${H}`,'aria-hidden':'true'});
+    if(opt.band){const[a,b]=opt.band;const x1=Math.max(m.l,X(a)-stepW/2),x2=Math.min(W-m.r,X(b)+stepW/2);
+      svg.append(S('rect',{class:'band',x:x1,y:m.t,width:Math.max(0,x2-x1),height:ih}),S('text',{class:'band-label',x:x1+6,y:m.t+12},opt.bandLabel||''))}
+    const g=S('g',{class:'grid'}),ax=S('g',{class:'axis'});
+    for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,yy=Y(v);g.append(S('line',{x1:m.l,x2:W-m.r,y1:yy,y2:yy}));ax.append(S('text',{x:m.l-8,y:yy+4,'text-anchor':'end'},opt.yFmt?opt.yFmt(v):v.toFixed(1)))}
+    if(opt.zero)g.append(S('line',{class:'zero',x1:m.l,x2:W-m.r,y1:Y(0),y2:Y(0)}));
+    const step=Math.max(1,Math.ceil(n/Math.max(2,Math.floor(iw/52))));
+    for(let i=0;i<n;i+=step)ax.append(S('text',{x:X(i),y:H-8,'text-anchor':'middle'},opt.x[i]));
+    svg.append(g,ax);
+    ser.forEach((s,si)=>{
+      let d='',pen=false;
+      s.values.forEach((v,i)=>{if(v==null||!isFinite(v)){pen=false;return}d+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1);pen=true});
+      if(!d)return;
+      const animDraw=anim&&!s.dash&&!reduced();
+      const p=S('path',{d,class:'line'+(animDraw?' draw':anim?' fade':'')+(opt.highlight&&opt.highlight!==s.key?' dim':''),stroke:s.color,'stroke-width':s.width||2,'stroke-dasharray':s.dash||null,pathLength:animDraw?1:null});
+      if(animDraw||anim)p.style.animationDelay=Math.min(si*35,500)+'ms';
+      svg.append(p);
+    });
+    const cur=S('line',{class:'cursor',y1:m.t,y2:m.t+ih,x1:-10,x2:-10,visibility:'hidden'});
+    const dots=S('g');svg.append(cur,dots);
+    const tip=h('div',{class:'chart-tip',hidden:true});
+    function setIdx(i){
+      idx=i;dots.textContent='';
+      if(i<0){cur.setAttribute('visibility','hidden');tip.hidden=true;return}
+      const x=X(i);cur.setAttribute('x1',x);cur.setAttribute('x2',x);cur.setAttribute('visibility','visible');
+      const rows=ser.map(s=>({s,v:s.values[i]})).filter(o=>o.v!=null&&isFinite(o.v));
+      rows.forEach(o=>dots.append(S('circle',{class:'dot',cx:x,cy:Y(o.v),r:4,fill:o.s.color})));
+      if(opt.tipSort)rows.sort((a,b)=>opt.tipSort==='asc'?a.v-b.v:b.v-a.v);
+      tip.textContent='';
+      tip.append(h('div',{class:'tt-title'},opt.xTitle?opt.xTitle(i):opt.x[i]));
+      rows.slice(0,10).forEach(o=>tip.append(h('div',{class:'tt-row'},h('span',{class:'tt-name'},h('i',{style:'background:'+o.s.color}),o.s.name),h('b',null,(opt.tipFmt||opt.yFmt||(v=>v.toFixed(2)))(o.v)))));
+      if(rows.length>10)tip.append(h('div',{class:'tt-row'},'+'+(rows.length-10)+' daha'));
+      if(!rows.length)tip.append(h('div',{class:'tt-row'},'Veri yok'));
+      const ex=opt.tipExtra&&opt.tipExtra(i);if(ex)tip.append(h('div',{class:'tt-extra'},ex));
+      tip.hidden=false;
+      const tw=tip.offsetWidth;tip.style.left=(x+14+tw>W?x-14-tw:x+14)+'px';tip.style.top=m.t+'px';
+    }
+    svg.addEventListener('pointermove',e=>{const b=svg.getBoundingClientRect();const i=Math.round((e.clientX-b.left-m.l)/(stepW||1));setIdx(clamp(i,0,n-1))});
+    svg.addEventListener('pointerleave',()=>setIdx(-1));
+    host._setIdx=setIdx;host.append(svg,tip);
+    if(idx>=0)setIdx(Math.min(idx,n-1));
+  }
+  host.onkeydown=e=>{
+    if(!host._setIdx)return;
+    if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();const n=opt.x.length;host._setIdx(clamp(idx<0?0:idx+(e.key==='ArrowRight'?1:-1),0,n-1))}
+    else if(e.key==='Home'){e.preventDefault();host._setIdx(0)}
+    else if(e.key==='End'){e.preventDefault();host._setIdx(opt.x.length-1)}
+    else if(e.key==='Escape'){host._setIdx(-1)}
+  };
+  host.onblur=()=>host._setIdx&&host._setIdx(-1);
+  host._redraw=draw;draw(true);host._w=Math.round(host.clientWidth);RO.observe(host);
+  return{redraw:o=>{Object.assign(opt,o||{});draw(true)}};
+}
+function legend(items){return h('div',{class:'chart-legend','aria-hidden':'true'},items.map(it=>h('span',null,h('i',{class:it.dash?'dashed':'',style:'--c:'+it.color}),it.name)))}
+
+function barList(rows,{fmt=v=>v,min=0,max,label}={}){
+  const mx=max!=null?max:Math.max(...rows.map(r=>r.value));
+  const wrap=h('div',{class:'hbars',role:'list','aria-label':label||null});
+  rows.forEach(r=>{
+    const pct=clamp((r.value-min)/((mx-min)||1)*100,2,100);
+    const fill=h('div',{class:'hbar-fill'+(r.dash?' is-dashed':''),style:'--bar:'+(r.color||'var(--c-accent)')});
+    wrap.append(h('div',{class:'hbar',role:'listitem','data-tip':r.tip||null},
+      h('span',{class:'hbar-label'},r.label,r.sub?h('small',null,r.sub):null),
+      h('div',{class:'hbar-track','aria-hidden':'true'},fill),
+      h('span',{class:'hbar-val'},fmt(r.value))));
+    if(reduced())fill.style.width=pct+'%';else requestAnimationFrame(()=>requestAnimationFrame(()=>{fill.style.width=pct+'%'}));
+  });
+  return wrap;
+}
+
+function stintStrip(rows,L){
+  const grid=h('div',{class:'stint-grid'});
+  const ticks=[1,Math.round(L*.25),Math.round(L*.5),Math.round(L*.75),L];
+  grid.append(h('div',{class:'stint-row','aria-hidden':'true'},h('span',{class:'field-label'},'Tur'),h('div',{class:'stint-scale'},ticks.map(t=>h('span',{style:`left:${((t-1)/(L-1)*100).toFixed(2)}%`},t)))));
+  rows.forEach((r,ri)=>{
+    const desc=r.stints.map(s=>`${CNAME[s.c]} ${s.from}–${s.to}`).join(', ')+(r.dnfLap?`; ${r.dnfLap}. turda DNF`:'');
+    const track=h('div',{class:'stint-track',role:'img','aria-label':`${r.label}: ${desc}`});
+    r.stints.forEach(s=>{const w=(s.to-s.from+1)/L*100;
+      track.append(h('div',{class:'stint-bar','data-c':s.c,style:`width:${w.toFixed(2)}%;animation-delay:${Math.min(ri*28,600)}ms`,'data-tip':`${r.label} · ${CNAME[s.c]}\nTur ${s.from}–${s.to} · ${s.to-s.from+1} tur`},w>3.5?s.c:''))});
+    if(r.dnfLap&&r.dnfLap<L)track.append(h('div',{class:'stint-dnf',style:`width:${((L-r.dnfLap)/L*100).toFixed(2)}%`,'data-tip':`${r.label} · ${r.dnfLap}. turda yarış dışı`},'DNF'));
+    grid.append(h('div',{class:'stint-row'},h('span',{class:'stint-label'},h('span',{class:'team-dot',style:'--team:'+r.color}),r.label),track));
+  });
+  const lg=h('div',{class:'tyre-legend'},['S','M','H'].map(c=>h('span',null,h('span',{class:'tyre-chip',style:`background:var(--tyre-${c.toLowerCase()})`},c),CNAME[c])),h('span',null,h('span',{class:'stint-dnf',style:'width:22px;height:14px;border-radius:2px'}),'Yarış dışı'));
+  return h('div',null,h('div',{class:'stint-wrap',tabindex:'0','aria-label':'Lastik stint şeridi, yatay kaydırılabilir'},grid),lg);
+}
+
+function gauge(value,color,min=280,max=360,who){
+  const R=80,C=Math.PI*R,frac=clamp((value-min)/(max-min),0,1);
+  const svg=S('svg',{viewBox:'0 0 200 118','aria-hidden':'true'});
+  svg.append(S('path',{class:'g-track',d:'M20 100 A80 80 0 0 1 180 100'}));
+  const val=S('path',{class:'g-val',d:'M20 100 A80 80 0 0 1 180 100',stroke:color,'stroke-dasharray':C,'stroke-dashoffset':C});
+  svg.append(val);
+  for(let k=0;k<=8;k++){const a=Math.PI*(1-k/8),x1=100+Math.cos(a)*92,y1=100-Math.sin(a)*92,x2=100+Math.cos(a)*98,y2=100-Math.sin(a)*98;svg.append(S('line',{x1,y1,x2,y2,stroke:'#3b414b','stroke-width':1.5}))}
+  const go=()=>val.setAttribute('stroke-dashoffset',C*(1-frac));
+  if(reduced())go();else requestAnimationFrame(()=>requestAnimationFrame(go));
+  return h('div',{class:'gauge',role:'img','aria-label':`${who}: ${value.toFixed(1)} km/s`},svg,
+    h('div',{class:'gauge-num'},h('span',{'data-count':value,'data-dec':1},'0'),h('small',null,'km/s')),
+    h('div',{class:'gauge-who',style:'color:'+color},who));
+}
+
+function heatColor(pos){const t=1-(pos-1)/19;return mix('#c8f04a','#121418',.12+t*.88)}
+
+/* =========================================================
+   Uygulama durumu & yönlendirme
+   ========================================================= */
+let YEAR=2026;
+const ROUTES={'ana-sayfa':'home','pilotlar':'drivers','pistler':'tracks','puan-durumu':'standings','takimlar':'teams','yaris-analizi':'race'};
+const SLUG=Object.fromEntries(Object.entries(ROUTES).map(([k,v])=>[v,k]));
+const TITLES={home:'Ana Sayfa',drivers:'Pilotlar',tracks:'Pistler',standings:'Puan Durumu',teams:'Takımlar',race:'Yarış Analizi'};
+const V={};
+let currentView=null;
+const silentHash = path => history.replaceState(null,'','#/'+path);
+
+function viewHead(id,eyebrow,title,desc,right){
+  return h('div',{class:'view-head'},h('div',null,h('p',{class:'eyebrow'},eyebrow),h('h1',{class:'view-title',id,tabindex:'-1'},title),desc?h('p',{class:'view-desc'},desc):null),right||null);
+}
+
+/* ---------------- 1 · ANA SAYFA ---------------- */
+V.home={
+  timers:[],
+  mount(root){
+    this.seasonSeg=segmented({label:'Sezon seç',value:YEAR,items:YEARS.map(y=>({value:y,label:String(y)})),onChange:y=>setYear(y)});
+    root.append(
+      h('div',{class:'hero',id:'hero'},
+        svgFrom(`<svg class="hero-lines" viewBox="0 0 1200 420" preserveAspectRatio="none" aria-hidden="true">
+          <path class="sl-grid" d="M0 120 H1200 M0 240 H1200 M0 360 H1200"/>
+          <path class="sl" d="M-40 330 C260 320 520 150 1240 96"/>
+          <path class="sl sl-2" d="M-40 370 C300 356 600 200 1240 160"/>
+          <path class="sl sl-3" d="M-40 400 C360 386 680 260 1240 236"/></svg>`),
+        h('div',{class:'hero-inner'},
+          h('div',{class:'start-lights',role:'img','aria-label':'Start ışıkları'},[0,1,2,3,4].map(i=>h('div',{class:'light-col','data-i':i},h('span',{class:'lamp'}),h('span',{class:'lamp'})))),
+          h('p',{class:'eyebrow hero-reveal'},h('span',{class:'live-dot','aria-hidden':'true'}),'Pit duvarı · Telemetri · Tahmin'),
+          h('h1',{class:'hero-title',id:'home-h',tabindex:'-1','aria-label':'PITWALL'},'PIT',h('span',null,'WALL')),
+          h('p',{class:'hero-sub hero-reveal'},'Tur ve sektör süreleri, hız tuzağı, lastik stratejisi ve pit stop verisini istatistik ve makine öğrenmesi tahminleriyle tek ekranda okuyun.'),
+          h('div',{class:'hero-controls hero-reveal'},this.seasonSeg,
+            h('a',{class:'btn btn-primary',href:'#/yaris-analizi'},'Yarış analizine git →'),
+            h('button',{type:'button',class:'btn btn-ghost',onclick:()=>this.intro()},'Işıkları yeniden yak')),
+          this.heroStats=h('dl',{class:'hero-stats hero-reveal'}))),
+      h('div',{class:'dash'},
+        panel('home-feat',{title:'Öne çıkan pilotlar',sub:'Şampiyona ilk 3',cls:'lg-12',empty:'Bu sezon için pilot verisi yok',render:b=>this.feat(b)}),
+        panel('home-last',{title:'Son yarış özeti',sub:'Podyum · en hızlı tur',cls:'md-6 lg-7',empty:'Bu yarış için veri yok',render:b=>this.last(b)}),
+        panel('home-next',{title:'Sonraki yarış tahmini',sub:'Kazanma olasılığı',cls:'md-6 lg-5',empty:'Tahmin için yeterli veri yok',render:b=>this.next(b),tools:h('span',{class:'badge-predict'},'TAHMİN')}),
+        panel('home-teams',{title:'Takım renk şeridi',sub:'Takım kodlaması · sezon puanı',cls:'lg-12',empty:'Takım verisi yok',render:b=>this.teams(b)})
+      ));
+    this.intro();
+  },
+  intro(){
+    const hero=document.getElementById('hero');if(!hero)return;
+    this.timers.forEach(clearTimeout);this.timers=[];
+    const cols=[...hero.querySelectorAll('.light-col')];
+    cols.forEach(c=>c.classList.remove('is-lit'));hero.classList.remove('is-go');
+    if(reduced()){hero.classList.remove('is-intro');return}
+    hero.classList.add('is-intro');
+    cols.forEach((c,i)=>this.timers.push(setTimeout(()=>c.classList.add('is-lit'),250+i*320)));
+    this.timers.push(setTimeout(()=>{cols.forEach(c=>c.classList.remove('is-lit'));hero.classList.add('is-go')},250+5*320+450));
+    this.timers.push(setTimeout(()=>{hero.classList.remove('is-intro')},250+5*320+450+1000));
+  },
+  update(){
+    this.seasonSeg.set(YEAR);
+    const races=completedCount(YEAR),laps=sum(getSeason(YEAR).races.filter(r=>!r.cancelled).map(r=>r.track.laps*20-sum(r.results.filter(x=>x.dnf).map(x=>r.track.laps-x.dnfLap))));
+    this.heroStats.textContent='';
+    this.heroStats.append(stat('Yarış · '+YEAR,races),stat('Analiz edilen tur',laps),stat('Pilot',DRIVERS.length),stat('Model MAE (poz.)',seasonMAE(YEAR),2));
+    countUp(this.heroStats);
+    renderPanels(['home-feat','home-last','home-next','home-teams']);
+  },
+  feat(body){
+    const st=standings(YEAR,'driver').slice(0,3);
+    body.append(h('div',{class:'feature-grid'},st.map((s,i)=>{
+      const d=drvByCode(s.id),t=teamById(d.team),ds=driverStats(YEAR,d.code);
+      return h('a',{class:'feature-card',href:'#/pilotlar/'+d.code,style:'--team:'+t.color,'aria-label':`${i+1}. ${d.name}, ${t.name}, ${ds.pts} puan. Profili aç`},
+        h('div',{class:'fc-top'},h('span',{class:'fc-pos'},'P'+(i+1)),h('span',{class:'fc-num num'},d.num)),
+        h('div',null,h('span',{class:'fc-code'},d.code),h('span',{class:'fc-name'},d.name)),
+        h('div',{class:'fc-team'},monogram(t,'sm'),h('span',null,t.name),h('span',{class:'cc'},d.cc)),
+        sparkline(cumulative(YEAR,'driver',d.code),t.color),
+        h('dl',{class:'fc-stats'},stat('Puan',ds.pts),stat('Galibiyet',ds.wins),stat('Podyum',ds.pods)),
+        h('span',{class:'fc-cta','aria-hidden':'true'},'Profili aç →'));
+    })));
+  },
+  last(body){
+    const rd=lastRound(YEAR),det=getDetail(YEAR,rd);if(!det)return 'empty';
+    const t=det.t;
+    body.append(h('div',{class:'last-race'},
+      h('div',{class:'lr-map'},trackSVG(t.id,{animate:true,label:t.circuit+' pist şeması'})),
+      h('div',null,
+        h('p',{class:'eyebrow'},`R${String(rd).padStart(2,'0')} · ${fmtDate(det.rc.date)}`),
+        h('h4',{class:'lr-title'},t.gp+' GP'),
+        h('p',{class:'lr-meta'},`${t.circuit} · ${t.laps} tur · ${fmtNum(t.km,3)} km`),
+        h('ol',{class:'podium','aria-label':'Podyum'},det.rows.slice(0,3).map((x,i)=>{const d=drvByCode(x.code),tm=teamById(x.team);
+          return h('li',null,h('span',{class:'pos pos-'+(i+1)},'P'+(i+1)),h('span',{class:'cell-driver',style:'--team:'+tm.color},h('span',{class:'stripe'}),h('b',null,d.code),h('span',null,d.name)),h('span',{class:'gap'},x.gapTxt))})),
+        h('div',{class:'lr-foot'},
+          h('span',null,'En hızlı tur: ',h('b',{class:'num'},det.fastest.code+' · '+fmtLap(det.fastest.best))),
+          h('a',{class:'btn btn-sm',href:'#/yaris-analizi/'+rd},'Analizi aç →')))));
+  },
+  next(body){
+    const st=standings(YEAR,'driver');
+    const r=mulberry32(YEAR*5+1);
+    const sc=st.map(s=>({id:s.id,v:Math.exp(s.pts/70+gauss(r)*.25)}));const tot=sum(sc.map(o=>o.v));
+    sc.forEach(o=>o.p=o.v/tot);sc.sort((a,b)=>b.p-a.p);
+    const ny=YEAR+1;
+    body.append(h('p',{class:'eyebrow'},`${ny} · R01 · ${TRACKS[0].gp} GP`),
+      h('p',{class:'lr-meta',style:'margin-bottom:14px'},'Özellikler: son sezon puanı, form, pist geçmişi'),
+      h('ol',{class:'predict-list','aria-label':'Tahmini kazanan sıralaması'},sc.slice(0,3).map((o,i)=>{const d=drvByCode(o.id),t=teamById(d.team);const bar=h('i',{style:'background:'+t.color});
+        (reduced()?(f=>f()):(f=>requestAnimationFrame(()=>requestAnimationFrame(f))))(()=>{bar.style.width=(o.p*100/sc[0].p*.9).toFixed(1)+'%'});
+        return h('li',{class:'predict-row'},h('span',{class:'pos'},'T'+(i+1)),h('span',{class:'cell-driver',style:'--team:'+t.color},h('span',{class:'stripe'}),h('b',null,d.code),h('span',null,t.name)),h('b',{class:'num'},'%'+fmtNum(o.p*100,1)),h('span',{class:'predict-bar','aria-hidden':'true'},bar))})),
+      h('p',{class:'note'},`Model hatası (sezon ort. MAE): ${fmtNum(seasonMAE(YEAR),2)} pozisyon. Tahmindir; kesin sonuç değildir.`));
+  },
+  teams(body){
+    const st=standings(YEAR,'team');
+    body.append(h('div',{class:'team-gallery'},TEAMS.map(t=>{const s=st.find(x=>x.id===t.id);
+      return h('a',{class:'team-swatch',href:'#/takimlar',style:'--team:'+t.color,'aria-label':`${t.name}, ${s.pos}. sırada, ${s.pts} puan`},
+        monogram(t),h('span',{class:'ts-name'},t.name),h('span',{class:'ts-pts'},h('span',{'data-count':s.pts},'0'),h('small',null,'PUAN')))})));
+  }
+};
+
+/* ---------------- 2 · PİLOTLAR ---------------- */
+V.drivers={
+  S:{q:'',team:'ALL',sort:'pts',sel:null},
+  mount(root){
+    const S_=this.S;
+    root.append(viewHead('drivers-h','Sezon kadrosu · 20 pilot','Pilotlar','Kartı seçerek profil, sezon istatistikleri ve pist bazlı performans ısı haritasını açın.'),
+      h('div',{class:'drivers-layout'},
+        h('div',null,
+          h('div',{class:'filter-bar',role:'search','aria-label':'Pilot filtresi'},
+            h('div',{class:'field'},h('label',{class:'field-label',for:'drv-q'},'Ara'),h('input',{id:'drv-q',class:'input',type:'search',placeholder:'İsim, kod, numara veya ülke…',oninput:e=>{S_.q=e.target.value;renderPanel('drv-grid')}})),
+            selectField('drv-team','Takım',[{v:'ALL',l:'Tüm takımlar'},...TEAMS.map(t=>({v:t.id,l:t.name}))],'ALL',v=>{S_.team=v;renderPanel('drv-grid')}),
+            selectField('drv-sort','Sırala',[{v:'pts',l:'Puan'},{v:'num',l:'Numara'},{v:'name',l:'İsim'}],'pts',v=>{S_.sort=v;renderPanel('drv-grid')})),
+          panel('drv-grid',{title:'Pilot ızgarası',sub:'Filtrelenebilir',empty:'Filtreye uyan pilot yok',render:b=>this.grid(b)})),
+        panel('drv-profile',{title:'Pilot profili',sub:'Sezon istatistikleri',cls:'driver-profile',empty:'Bu pilot için sezon verisi yok',render:b=>this.profile(b)})));
+  },
+  update(param){
+    const code=param&&drvByCode(param.toUpperCase())?param.toUpperCase():(this.S.sel||standings(YEAR,'driver')[0].id);
+    this.S.sel=code;
+    renderPanels(['drv-grid','drv-profile']);
+  },
+  select(code){
+    this.S.sel=code;silentHash('pilotlar/'+code);
+    document.querySelectorAll('#view-drivers .driver-card').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.code===code)));
+    renderPanel('drv-profile');
+    if(innerWidth<1280){const p=PANELS['drv-profile'].el;p.scrollIntoView({behavior:reduced()?'auto':'smooth',block:'start'})}
+  },
+  grid(body){
+    const S_=this.S,q=S_.q.trim().toLocaleLowerCase('tr');
+    const st=standings(YEAR,'driver');
+    let list=DRIVERS.filter(d=>(S_.team==='ALL'||d.team===S_.team)&&(!q||(d.name+' '+d.code+' '+d.num+' '+d.cc+' '+teamById(d.team).name).toLocaleLowerCase('tr').includes(q)));
+    const pts=c=>st.find(s=>s.id===c).pts;
+    list.sort(S_.sort==='num'?(a,b)=>a.num-b.num:S_.sort==='name'?(a,b)=>a.name.localeCompare(b.name,'tr'):(a,b)=>pts(b.code)-pts(a.code));
+    if(!list.length)return 'empty';
+    body.append(h('p',{class:'result-count',role:'status'},list.length+' pilot listeleniyor'),
+      h('div',{class:'driver-grid'},list.map(d=>{const t=teamById(d.team);
+        return h('button',{type:'button',class:'driver-card','data-code':d.code,style:'--team:'+t.color,'aria-pressed':String(d.code===S_.sel),onclick:()=>this.select(d.code)},
+          h('span',{class:'dc-num num'},d.num),
+          h('span',{class:'dc-code'},d.code,h('span',{class:'cc'},d.cc)),
+          h('span',{class:'dc-pts'},h('b',null,pts(d.code)),h('small',null,'PUAN')),
+          h('span',{class:'dc-team'},h('span',{class:'team-dot'}),t.name),
+          h('span',{class:'dc-name',style:'grid-column:2'},d.name));
+      })));
+  },
+  profile(body){
+    const d=drvByCode(this.S.sel),t=teamById(d.team),ds=driverStats(YEAR,d.code);
+    const s=getSeason(YEAR),pos=standings(YEAR,'driver').find(x=>x.id===d.code).pos;
+    body.append(
+      h('div',{class:'profile-head',style:'--team:'+t.color},
+        h('div',{class:'ph-num','aria-hidden':'true'},d.num),
+        h('div',null,h('p',{class:'eyebrow'},`#${d.num} · ${d.cc} · Şampiyona P${pos} · ${YEAR}`),
+          h('h3',{class:'ph-name'},h('span',{class:'ph-code'},d.code),' ',d.name),
+          h('p',{class:'ph-team'},monogram(t,'sm'),t.name,' · ',t.car))),
+      h('dl',{class:'stat-grid'},stat('Start',ds.starts),stat('Galibiyet',ds.wins),stat('Podyum',ds.pods),stat('Puan',ds.pts),stat('Ort. bitiş',ds.avgFin,1),stat('Ort. sıralama',ds.avgGrid,1)),
+      h('h4',{class:'sub-h'},'Yarış yarış bitiş',h('small',null,'yüksek çubuk = iyi sonuç')),
+      h('div',{class:'form-strip',style:'--team:'+t.color,role:'img','aria-label':'Sezon boyunca yarış sonuçları'},s.races.map(rc=>{
+        if(rc.cancelled)return h('div',{class:'form-col is-off','data-tip':`R${rc.round} ${rc.track.gp}\nİptal`},h('i',{style:'height:4%'}));
+        const x=rc.results.find(r=>r.code===d.code);
+        if(x.dnf)return h('div',{class:'form-col is-dnf','data-tip':`R${rc.round} ${rc.track.gp}\nDNF · ${x.dnfLap}. tur`},h('i'));
+        return h('div',{class:'form-col'+(x.pos===1?' is-win':''),'data-tip':`R${rc.round} ${rc.track.gp}\nP${x.pos} · grid ${x.grid} · ${x.points} puan`},h('i',{style:`height:${((21-x.pos)/20*100).toFixed(0)}%`}))})),
+      h('h4',{class:'sub-h'},'Pist bazlı performans',h('small',null,'ısı haritası · sıralama / yarış')),
+      this.heat(d,s));
+  },
+  heat(d,s){
+    const cell=(v,dnf,off,tip)=>{
+      if(off)return h('td',null,h('span',{class:'heat-cell is-off','data-tip':tip},'—'));
+      if(dnf)return h('td',null,h('span',{class:'heat-cell is-dnf','data-tip':tip},'DNF'));
+      const bg=heatColor(v);return h('td',null,h('span',{class:'heat-cell',style:`background:${bg};color:${inkFor(bg)}`,'data-tip':tip},v));
+    };
+    const rows=[['Sıralama',rc=>{const x=rc.results.find(r=>r.code===d.code);return cell(x.grid,false,false,`${rc.track.gp} · sıralama P${x.grid}`)}],
+      ['Yarış',rc=>{const x=rc.results.find(r=>r.code===d.code);return cell(x.pos,x.dnf,false,`${rc.track.gp} · ${x.dnf?'DNF':'P'+x.pos}`)}],
+      ['Puan',rc=>{const x=rc.results.find(r=>r.code===d.code);return h('td',{class:'c num',style:'font-size:12px;color:'+(x.points?'var(--c-text)':'var(--c-text-3)')},x.points)}]];
+    return h('div',null,
+      h('div',{class:'table-scroll',tabindex:'0',role:'region','aria-label':'Pist bazlı performans tablosu, yatay kaydırılabilir'},
+        h('table',{class:'data-table heat-table'},
+          h('caption',{class:'sr-only'},d.name+' pist bazlı sıralama ve yarış sonuçları'),
+          h('thead',null,h('tr',null,h('th',{scope:'col'},'Pist'),s.races.map(rc=>h('th',{scope:'col',title:rc.track.gp},rc.track.id)))),
+          h('tbody',null,rows.map(([lab,fn])=>h('tr',null,h('th',{scope:'row',style:'position:static;background:none;border:0'},lab),s.races.map(rc=>rc.cancelled?cell(0,false,true,rc.track.gp+' · iptal'):fn(rc))))))),
+      h('div',{class:'heat-legend','aria-hidden':'true'},'P1',h('span',{class:'ramp'}),'P20',h('span',{class:'heat-cell is-dnf',style:'width:34px;height:16px'},'DNF')));
+  }
+};
+
+/* ---------------- 3 · PİSTLER ---------------- */
+V.tracks={
+  S:{track:null,mode:'driver',A:'MRL',B:'FER',At:'VNT',Bt:'RSS',q:''},
+  mount(root){
+    const S_=this.S;
+    const opts=()=>S_.mode==='driver'
+      ?DRIVERS.map(d=>({value:d.code,label:`${d.code} · ${d.name}`,sub:teamById(d.team).id,color:teamById(d.team).color,keys:d.num+' '+teamById(d.team).name}))
+      :TEAMS.map(t=>({value:t.id,label:t.name,sub:t.id,color:t.color}));
+    this.cA=combo({label:'Seçim A',labelPrefix:'A',getOptions:opts,value:S_.A,onChange:v=>this.setAB('A',v)});
+    this.cB=combo({label:'Seçim B',labelPrefix:'B',getOptions:opts,value:S_.B,onChange:v=>this.setAB('B',v)});
+    this.modeSeg=segmented({label:'Karşılaştırma türü',value:'driver',items:[{value:'driver',label:'Pilot'},{value:'team',label:'Takım'}],onChange:m=>{S_.mode=m;this.syncCombos();this.renderCompare()}});
+    this.listEl=h('ul',{class:'track-list','aria-label':'Pistler'});
+    this.heroEl=h('div');
+    root.append(viewHead('tracks-h','Pist seçici · A vs B','Pistler','Bir pist seçin, iki pilotu veya iki takımı karşılaştırın: tur süresi, sektörler, hız tuzağı, lastik stintleri ve pit stoplar.'),
+      h('div',{class:'tracks-layout'},
+        h('aside',{class:'track-aside','aria-label':'Pist listesi'},
+          h('div',{class:'field'},h('label',{class:'field-label',for:'trk-q'},'Pist ara'),h('input',{id:'trk-q',class:'input',type:'search',placeholder:'GP, pist veya ülke…',oninput:e=>{S_.q=e.target.value;this.renderList()}})),
+          this.listEl),
+        h('div',{class:'track-main'},
+          panel('trk-hero',{title:'Pist',sub:'Şema · temel bilgiler',empty:()=>'Bu pist için veri yok',render:b=>this.hero(b)}),
+          h('div',{class:'compare-controls'},h('div',{class:'field'},h('span',{class:'field-label',id:'mode-l'},'Mod'),this.modeSeg),this.cA,
+            h('button',{type:'button',class:'btn btn-icon btn-ghost','aria-label':'A ile B’yi değiştir',onclick:()=>this.swap()},'⇄'),this.cB),
+          h('div',{class:'dash'},
+            panel('trk-sum',{title:'A vs B özet',sub:'Δ = A − B · negatif = A daha hızlı',empty:'Bu yarış için veri yok',render:b=>this.summary(b)}),
+            panel('trk-lap',{title:'Tur süreleri',sub:'1. tur ve pit turları hariç',empty:'Bu yarış için veri yok',render:b=>this.laps(b)}),
+            panel('trk-sec',{title:'Sektör süreleri',sub:'En iyi tur · S1 / S2 / S3',cls:'md-6',empty:'Bu yarış için veri yok',render:b=>this.sectors(b)}),
+            panel('trk-spd',{title:'Hız tuzağı',sub:'En yüksek hız · km/s',cls:'md-6',empty:'Bu yarış için veri yok',render:b=>this.speed(b)}),
+            panel('trk-stint',{title:'Lastik stint şeridi',sub:'Hamur · tur aralığı',empty:'Bu yarış için veri yok',render:b=>this.stints(b)}),
+            panel('trk-pit',{title:'Pit stop süreleri',sub:'Duruş süresi (s)',empty:'Bu yarışta pit stop verisi yok',render:b=>this.pits(b)})))));
+  },
+  update(param){
+    const S_=this.S;
+    if(param&&trackById(param.toUpperCase()))S_.track=param.toUpperCase();
+    if(!S_.track)S_.track=TRACKS[lastRound(YEAR)-1].id;
+    this.renderList();this.syncCombos();
+    renderPanel('trk-hero');this.renderCompare();
+  },
+  roundOf(id){return TRACKS.findIndex(t=>t.id===id)+1},
+  renderList(){
+    const S_=this.S,q=S_.q.trim().toLocaleLowerCase('tr');this.listEl.textContent='';
+    const list=TRACKS.filter(t=>!q||(t.gp+' '+t.circuit+' '+t.cc+' '+t.id).toLocaleLowerCase('tr').includes(q));
+    if(!list.length){this.listEl.append(h('li',{class:'combo-none'},'Eşleşen pist yok'));return}
+    list.forEach(t=>{const rd=this.roundOf(t.id),cx=getSeason(YEAR).races[rd-1].cancelled;
+      this.listEl.append(h('li',null,h('button',{type:'button',class:'track-item','aria-pressed':String(t.id===S_.track),onclick:()=>this.selectTrack(t.id)},
+        trackSVG(t.id),h('span',null,h('b',null,t.gp),h('small',null,`R${String(rd).padStart(2,'0')} · ${t.circuit}${cx?' · İPTAL':''}`)))))});
+  },
+  selectTrack(id){
+    this.S.track=id;silentHash('pistler/'+id);
+    this.renderList();
+    renderPanel('trk-hero');this.renderCompare();
+  },
+  syncCombos(){const S_=this.S;this.modeSeg.set(S_.mode);this.cA.setValue(S_.mode==='driver'?S_.A:S_.At);this.cB.setValue(S_.mode==='driver'?S_.B:S_.Bt)},
+  setAB(which,v){
+    const S_=this.S,k=S_.mode==='driver'?which:which+'t',other=S_.mode==='driver'?(which==='A'?'B':'A'):(which==='A'?'Bt':'At');
+    if(S_[other]===v)S_[other]=S_[k];
+    S_[k]=v;this.syncCombos();this.renderCompare();
+  },
+  swap(){const S_=this.S;if(S_.mode==='driver')[S_.A,S_.B]=[S_.B,S_.A];else[S_.At,S_.Bt]=[S_.Bt,S_.At];this.syncCombos();this.renderCompare()},
+  renderCompare(){renderPanels(['trk-sum','trk-lap','trk-sec','trk-spd','trk-stint','trk-pit'])},
+  det(){return getDetail(YEAR,this.roundOf(this.S.track))},
+  ent(det,which){
+    const S_=this.S;
+    if(S_.mode==='driver'){
+      const code=which==='A'?S_.A:S_.B,r=det.rows.find(x=>x.code===code),d=drvByCode(code),t=teamById(d.team);
+      return{label:d.code,name:d.name,color:t.color,laps:r.laps.map((o,i)=>o&&!o.pit&&i>0?o.t:null),best:r.best,sectors:r.sectors,speed:r.speed,
+        stintRows:[{label:d.code,color:t.color,stints:r.stints,dnfLap:r.dnf?r.dnfLap:null}],pits:r.pitStops.map(p=>({...p,who:d.code})),finish:r.dnf?'DNF':'P'+r.pos,grid:r.grid};
+    }
+    const id=which==='A'?S_.At:S_.Bt,t=teamById(id),rs=det.rows.filter(x=>x.team===id);
+    const laps=det.rows[0].laps.map((_,i)=>{const v=rs.map(r=>r.laps[i]).filter((o,_k)=>o&&!o.pit&&i>0).map(o=>o.t);return v.length?avg(v):null});
+    return{label:t.id,name:t.name,color:t.color,laps,best:Math.min(...rs.map(r=>r.best)),sectors:[0,1,2].map(k=>avg(rs.map(r=>r.sectors[k]))),speed:Math.max(...rs.map(r=>r.speed)),
+      stintRows:rs.map(r=>({label:r.code,color:t.color,stints:r.stints,dnfLap:r.dnf?r.dnfLap:null})),pits:rs.flatMap(r=>r.pitStops.map(p=>({...p,who:r.code}))),
+      finish:rs.map(r=>r.dnf?'DNF':'P'+r.pos).join(' / '),grid:rs.map(r=>r.grid).join(' / ')};
+  },
+  pair(){const det=this.det();if(!det)return null;const A=this.ent(det,'A'),B=this.ent(det,'B');B.plotColor=B.color===A.color?'#eceef1':B.color;A.plotColor=A.color;return{det,A,B}},
+  hero(body){
+    const t=trackById(this.S.track),rd=this.roundOf(t.id),rc=getSeason(YEAR).races[rd-1],det=getDetail(YEAR,rd);
+    body.append(h('div',{class:'track-hero'},
+      h('div',{class:'th-map'},trackSVG(t.id,{animate:true,label:t.circuit+' pist şeması (sade, ölçeksiz)'})),
+      h('div',{class:'th-info'},
+        h('p',{class:'eyebrow'},`${YEAR} · R${String(rd).padStart(2,'0')} · ${fmtDate(rc.date)}${rc.cancelled?' · İPTAL':''}`),
+        h('h3',null,t.gp+' GP'),h('p',{style:'color:var(--c-text-2)'},t.circuit+' · '+t.cc),
+        h('dl',{class:'th-dl'},
+          h('div',null,h('dt',null,'Tur'),h('dd',null,t.laps)),
+          h('div',null,h('dt',null,'Uzunluk'),h('dd',null,fmtNum(t.km,3)+' km')),
+          h('div',null,h('dt',null,'En hızlı tur'),h('dd',null,det?fmtLap(det.fastest.best):'—')),
+          h('div',null,h('dt',null,'Kazanan'),h('dd',null,det?det.rows[0].code:'—'))))));
+  },
+  summary(body){
+    const p=this.pair();if(!p)return 'empty';const{A,B}=p;
+    const card=(e,tag)=>h('div',{class:'compare-panel compare-'+tag.toLowerCase(),style:'--team:'+e.color},
+      h('div',{class:'cp-id'},h('span',{class:'ab-tag'},tag),h('b',null,e.label),h('span',null,e.name)),
+      h('dl',{class:'cp-dl'},h('div',null,h('dt',null,'Bitiş'),h('dd',null,e.finish)),h('div',null,h('dt',null,'Grid'),h('dd',null,e.grid)),
+        h('div',null,h('dt',null,'En iyi tur'),h('dd',null,fmtLap(e.best))),h('div',null,h('dt',null,'Hız tuzağı'),h('dd',null,fmtNum(e.speed,1)+' km/s'))));
+    const aAvg=avg(A.laps.filter(v=>v!=null)),bAvg=avg(B.laps.filter(v=>v!=null));
+    const aPit=avg(A.pits.map(x=>x.still)),bPit=avg(B.pits.map(x=>x.still));
+    const row=(l,d,lowerBetter=true,dec=3,u='s')=>h('div',{class:'vs-row'},h('span',null,l),isFinite(d)?h('span',{class:deltaClass(d,lowerBetter)},fmtSigned(d,dec,u)):h('span',{class:'delta delta-flat'},'—'));
+    body.append(h('div',{class:'compare-head'},card(A,'A'),
+      h('div',{class:'compare-vs','aria-label':'Fark değerleri, A eksi B'},h('div',{class:'vs-head'},'Δ A − B'),
+        row('En iyi tur',A.best-B.best),row('Ort. tur',aAvg-bAvg),row('Hız tuzağı',A.speed-B.speed,false,1,' km/s'),row('Ort. pit',aPit-bPit)),
+      card(B,'B')));
+  },
+  laps(body){
+    const p=this.pair();if(!p)return 'empty';const{det,A,B}=p;
+    const host=h('div');body.append(host,legend([{name:'A · '+A.label,color:A.plotColor},{name:'B · '+B.label,color:B.plotColor,dash:true}]));
+    lineChart(host,{aria:`${A.label} ve ${B.label} tur süresi grafiği`,height:280,x:det.rows[0].laps.map((_,i)=>String(i+1)),xTitle:i=>'Tur '+(i+1),
+      series:[{key:'A',name:A.label,color:A.plotColor,values:A.laps,width:2.2},{key:'B',name:B.label,color:B.plotColor,values:B.laps,dash:'6 4',width:2.2}],
+      yFmt:fmtLapShort,tipFmt:fmtLap,tipExtra:i=>{const a=A.laps[i],b=B.laps[i];return a!=null&&b!=null?'Δ A−B '+fmtSigned(a-b):null}});
+  },
+  sectors(body){
+    const p=this.pair();if(!p)return 'empty';const{A,B}=p;
+    ['S1','S2','S3'].forEach((s,k)=>{
+      const a=A.sectors[k],b=B.sectors[k],mn=Math.min(a,b)*.985,mx=Math.max(a,b)*1.002,d=a-b;
+      body.append(h('div',{class:'sector-group'},
+        h('div',{class:'sector-head'},h('span',null,s),h('span',{class:deltaClass(d)},fmtSigned(d))),
+        barList([{label:A.label,sub:'A',value:a,color:A.plotColor,tip:`${s} · ${A.label}: ${a.toFixed(3)}s`},{label:B.label,sub:'B',value:b,color:B.plotColor,dash:true,tip:`${s} · ${B.label}: ${b.toFixed(3)}s`}],{fmt:v=>v.toFixed(3)+'s',min:mn,max:mx,label:s+' sektör süreleri'})));
+    });
+    body.append(h('p',{class:'note'},'Çubuk ölçeği farkı vurgulamak için daraltılmıştır.'));
+  },
+  speed(body){
+    const p=this.pair();if(!p)return 'empty';const{A,B}=p;const d=A.speed-B.speed;
+    body.append(h('div',{class:'gauges'},gauge(A.speed,A.plotColor,280,360,'A · '+A.label),gauge(B.speed,B.plotColor,280,360,'B · '+B.label)),
+      h('p',{class:'note',style:'text-align:center'},'Fark: ',h('span',{class:deltaClass(d,false)},fmtSigned(d,1,' km/s'))));
+  },
+  stints(body){
+    const p=this.pair();if(!p)return 'empty';const{det,A,B}=p;
+    body.append(stintStrip([...A.stintRows.map(r=>({...r,label:'A·'+r.label,color:A.plotColor})),...B.stintRows.map(r=>({...r,label:'B·'+r.label,color:B.plotColor}))],det.t.laps));
+  },
+  pits(body){
+    const p=this.pair();if(!p)return 'empty';const{A,B}=p;
+    const rows=[...A.pits.map(x=>({...x,e:A,tag:'A'})),...B.pits.map(x=>({...x,e:B,tag:'B'}))];
+    if(!rows.length)return 'empty';
+    const aPit=avg(A.pits.map(x=>x.still)),bPit=avg(B.pits.map(x=>x.still));
+    body.append(h('dl',{class:'kpis',style:'margin:0 0 16px'},
+        h('div',{class:'kpi'},h('dt',null,'A · ort. duruş'),h('dd',null,isFinite(aPit)?aPit.toFixed(2)+'s':'—')),
+        h('div',{class:'kpi'},h('dt',null,'B · ort. duruş'),h('dd',null,isFinite(bPit)?bPit.toFixed(2)+'s':'—')),
+        h('div',{class:'kpi'},h('dt',null,'Δ A − B'),h('dd',{class:isFinite(aPit-bPit)?deltaClass(aPit-bPit):''},isFinite(aPit-bPit)?fmtSigned(aPit-bPit,2):'—')),
+        h('div',{class:'kpi'},h('dt',null,'Toplam pit'),h('dd',null,A.pits.length+' / '+B.pits.length))),
+      barList(rows.sort((a,b)=>a.lap-b.lap).map(x=>({label:x.tag+'·'+x.who,sub:'T'+x.lap,value:x.still,color:x.e.plotColor,dash:x.tag==='B',tip:`${x.who} · ${x.lap}. tur\nDuruş ${x.still.toFixed(2)}s · pit yolu ${x.lane.toFixed(1)}s`})),{fmt:v=>v.toFixed(2)+'s',min:0,max:Math.max(5,...rows.map(r=>r.still)),label:'Pit stop duruş süreleri'}));
+  }
+};
+
+/* ---------------- 4 · PUAN DURUMU ---------------- */
+V.standings={
+  S:{kind:'driver',period:4},
+  mount(root){
+    const S_=this.S;
+    this.tabs=segmented({role:'tab',label:'Puan tablosu türü',value:'driver',items:[{value:'driver',label:'Pilotlar',id:'tab-drv',controls:'stand-panel'},{value:'team',label:'Takımlar',id:'tab-team',controls:'stand-panel'}],
+      onChange:k=>{S_.kind=k;this.tabpanel.setAttribute('aria-labelledby',k==='driver'?'tab-drv':'tab-team');this.renderAll()}});
+    this.periodSeg=segmented({label:'Sezon dönemi',value:4,items:[1,2,3,4].map(p=>({value:p,label:'D'+p,small:`R${(p-1)*6+1}–${p*6}`})),onChange:p=>{S_.period=p;this.renderAll()}});
+    this.tabpanel=h('div',{class:'dash',id:'stand-panel',role:'tabpanel','aria-labelledby':'tab-drv'},
+      panel('st-table',{title:'Puan tablosu',sub:'Dönem sonu itibarıyla',cls:'lg-6',empty:'Bu dönem için puan verisi yok',render:b=>this.table(b)}),
+      h('div',{class:'lg-6',style:'display:grid;gap:16px;align-content:start;min-width:0'},
+        panel('st-cum',{title:'Kümülatif puan',sub:'İlk 6 · seçili dönem vurgulu',empty:'Bu dönem için veri yok',render:b=>this.cum(b)}),
+        panel('st-per',{title:'Dönem puanları',sub:'Seçili dönemde kazanılan puan',empty:'Bu dönem için veri yok',render:b=>this.per(b)})));
+    root.append(viewHead('standings-h','Şampiyona','Puan Durumu','Sezon dört döneme (D1–D4, her biri 6 yarış) ayrılır. Tablo, seçilen dönemin sonundaki durumu gösterir.'),
+      h('div',{class:'standings-controls'},this.tabs,h('div',{style:'display:flex;flex-wrap:wrap;gap:10px;align-items:center'},h('span',{class:'field-label'},'Dönem'),this.periodSeg)),
+      this.tabpanel);
+  },
+  update(){this.renderAll()},
+  renderAll(){renderPanels(['st-table','st-cum','st-per'])},
+  table(body){
+    const S_=this.S,upto=S_.period*6,isD=S_.kind==='driver';
+    if(!completedCount(YEAR,upto))return 'empty';
+    const st=standings(YEAR,S_.kind,upto);
+    const chg=o=>{const d=o.prevPos-o.pos;return d>0?h('span',{class:'chg chg-up','aria-label':d+' sıra yükseldi'},'▲'+d):d<0?h('span',{class:'chg chg-down','aria-label':-d+' sıra düştü'},'▼'+(-d)):h('span',{class:'chg chg-same','aria-label':'değişmedi'},'—')};
+    body.append(h('div',{class:'table-scroll',tabindex:'0',role:'region','aria-label':'Puan tablosu'},
+      h('table',{class:'data-table'},
+        h('caption',{class:'sr-only'},`${YEAR} ${isD?'pilotlar':'takımlar'} puan durumu, D${S_.period} sonu`),
+        h('thead',null,h('tr',null,h('th',{scope:'col'},'Poz'),h('th',{scope:'col'},'Δ'),h('th',{scope:'col'},isD?'Pilot':'Takım'),h('th',{scope:'col'},isD?'Takım':'Pilotlar'),h('th',{scope:'col',class:'r'},'Gal.'),h('th',{scope:'col',class:'r'},'Pod.'),h('th',{scope:'col',class:'r'},'Puan'))),
+        h('tbody',null,st.map(o=>{
+          if(isD){const d=drvByCode(o.id),t=teamById(d.team);
+            return h('tr',null,h('td',null,h('span',{class:'pos pos-'+o.pos},o.pos)),h('td',null,chg(o)),
+              h('td',null,h('a',{href:'#/pilotlar/'+d.code,class:'cell-driver',style:'--team:'+t.color+';text-decoration:none'},h('span',{class:'stripe'}),h('b',null,d.code),h('span',null,d.name))),
+              h('td',{style:'color:var(--c-text-2)'},t.name),h('td',{class:'r num'},o.wins),h('td',{class:'r num'},o.pods),h('td',{class:'r num'},h('b',null,o.pts)))}
+          const t=teamById(o.id);
+          return h('tr',null,h('td',null,h('span',{class:'pos pos-'+o.pos},o.pos)),h('td',null,chg(o)),
+            h('td',null,h('span',{class:'cell-driver',style:'--team:'+t.color},h('span',{class:'stripe'}),h('b',null,t.id),h('span',null,t.name))),
+            h('td',{style:'color:var(--c-text-2)'},teamDrivers(t.id).map(d=>d.code).join(' · ')),h('td',{class:'r num'},o.wins),h('td',{class:'r num'},o.pods),h('td',{class:'r num'},h('b',null,o.pts)))})))));
+  },
+  cum(body){
+    const S_=this.S,isD=S_.kind==='driver',p=S_.period;
+    const top=standings(YEAR,S_.kind,p*6).slice(0,6);
+    const seen={};
+    const series=top.map(o=>{const t=isD?teamById(drvByCode(o.id).team):teamById(o.id);const dash=isD&&seen[t.id]?'6 4':null;seen[t.id]=1;
+      return{key:o.id,name:o.id,color:t.color,dash,values:cumulative(YEAR,S_.kind,o.id)}});
+    const host=h('div');body.append(host,legend(series.map(s=>({name:s.name,color:s.color,dash:!!s.dash}))));
+    lineChart(host,{aria:'Kümülatif puan grafiği',height:250,ml:46,x:TRACKS.map(t=>t.id),xTitle:i=>`R${i+1} · ${TRACKS[i].gp}`,series,yFmt:v=>Math.round(v),tipFmt:v=>v+' p',tipSort:'desc',yMin:0,band:[(p-1)*6,p*6-1],bandLabel:'D'+p});
+  },
+  per(body){
+    const S_=this.S,isD=S_.kind==='driver',p=S_.period,s=getSeason(YEAR);
+    const races=s.races.slice((p-1)*6,p*6);if(!races.some(r=>!r.cancelled))return 'empty';
+    const ids=isD?DRIVERS.map(d=>d.code):TEAMS.map(t=>t.id);
+    const rows=ids.map(id=>({id,v:sum(races.flatMap(rc=>rc.results.filter(x=>(isD?x.code:x.team)===id).map(x=>x.points)))})).sort((a,b)=>b.v-a.v).slice(0,10);
+    body.append(barList(rows.map(o=>{const t=isD?teamById(drvByCode(o.id).team):teamById(o.id);return{label:o.id,value:o.v,color:t.color,tip:`D${p} · ${o.id}: ${o.v} puan`}}),{fmt:v=>v+' p',label:'Dönem puanları'}));
+  }
+};
+
+/* ---------------- 5 · TAKIMLAR ---------------- */
+V.teams={
+  mount(root){
+    root.append(viewHead('teams-h','10 takım · 20 pilot','Takımlar','Takım rengi, kod monogramı, araç silueti, pilot kadrosu, teknik ekip ve sezon puan özeti.'),
+      panel('teams-grid',{title:'Takım kartları',sub:'Sezon puan sırasına göre',empty:'Takım verisi yok',render:b=>this.grid(b)}));
+  },
+  update(){renderPanel('teams-grid')},
+  grid(body){
+    const st=standings(YEAR,'team'),dst=standings(YEAR,'driver');
+    body.append(h('div',{class:'team-grid'},st.map(s=>{const t=teamById(s.id);
+      return h('article',{class:'team-card',style:'--team:'+t.color,'aria-labelledby':'tc-'+t.id},
+        h('div',{class:'tc-strip','aria-hidden':'true'}),
+        h('div',{class:'tc-head'},monogram(t,'lg'),h('div',null,h('h3',{id:'tc-'+t.id},t.name),h('p',{class:'tc-car'},'Araç · '+t.car)),h('span',{class:'tc-pos','aria-label':'Şampiyona sırası '+s.pos},'P'+s.pos)),
+        h('div',{class:'tc-silhouette'},carSVG(t)),
+        h('div',{class:'tc-drivers'},teamDrivers(t.id).map(d=>h('a',{class:'tc-driver',href:'#/pilotlar/'+d.code},h('span',{class:'n num'},d.num),h('b',null,d.code),h('span',null,d.name+' · '+dst.find(x=>x.id===d.code).pts+' p')))),
+        h('dl',{class:'tc-staff'},h('div',null,h('dt',null,'Takım patronu'),h('dd',null,t.principal)),h('div',null,h('dt',null,'Teknik direktör'),h('dd',null,t.tech))),
+        h('dl',{class:'tc-summary'},stat('Puan',s.pts),stat('Galibiyet',s.wins),stat('Podyum',s.pods)),
+        h('div',{class:'tc-spark'},sparkline(cumulative(YEAR,'team',t.id),t.color,t.name+' kümülatif puan eğrisi')));
+    })));
+  }
+};
+
+/* ---------------- 6 · YARIŞ ANALİZİ ---------------- */
+V.race={
+  S:{round:null,year:null,A:null,B:null,vis:null,token:0},
+  IDS:['race-results','race-laps','race-cmp','race-stints','race-pits'],
+  mount(root){
+    const S_=this.S;
+    this.cRace=combo({label:'Yarış seç',getOptions:()=>getSeason(YEAR).races.map(rc=>({value:rc.round,label:`R${String(rc.round).padStart(2,'0')} · ${rc.track.gp} GP`,sub:rc.cancelled?'İptal':rc.track.id,keys:rc.track.circuit})),value:1,onChange:v=>this.setRound(v,true)});
+    this.info=h('div',{class:'race-info',role:'status'});
+    const drvOpts=()=>DRIVERS.map(d=>({value:d.code,label:`${d.code} · ${d.name}`,sub:d.team,color:teamById(d.team).color,keys:String(d.num)}));
+    this.cA=combo({label:'Pilot A',labelPrefix:'A',getOptions:drvOpts,value:'MRL',onChange:v=>{if(v===S_.B)S_.B=S_.A;S_.A=v;this.cB.setValue(S_.B);renderPanel('race-cmp')}});
+    this.cB=combo({label:'Pilot B',labelPrefix:'B',getOptions:drvOpts,value:'FER',onChange:v=>{if(v===S_.A)S_.A=S_.B;S_.B=v;this.cA.setValue(S_.A);renderPanel('race-cmp')}});
+    root.append(viewHead('race-h','Sezon + yarış seçici','Yarış Analizi','Sonuçlar, tüm gridin tur süreleri, iki pilot karşılaştırması, lastik stratejisi, pit stop analizi ve makine öğrenmesi tahmini.'),
+      h('div',{class:'race-controls'},this.cRace,
+        h('div',{class:'race-nav'},h('button',{type:'button',class:'btn btn-icon','aria-label':'Önceki yarış',onclick:()=>this.step(-1)},'←'),h('button',{type:'button',class:'btn btn-icon','aria-label':'Sonraki yarış',onclick:()=>this.step(1)},'→')),
+        this.info),
+      h('div',{class:'dash'},
+        panel('race-results',{title:'Yarış sonucu',sub:'Klasman · grid · fark',cls:'lg-7',empty:'Bu yarış için veri yok',render:b=>this.results(b)}),
+        panel('race-ml',{title:'ML tahmin kartı',sub:'Yarış öncesi tahmin vs gerçek',cls:'lg-5 ml-card',empty:'Bu yarış için veri yok',render:b=>this.ml(b),tools:h('span',{class:'badge-predict'},'TAHMİN')}),
+        panel('race-laps',{title:'Tur süreleri · tüm grid',sub:'Çizgileri seçin · 1. tur ve pit turları hariç',empty:'Bu yarış için veri yok',render:b=>this.laps(b)}),
+        panel('race-cmp',{title:'İki pilot karşılaştırma',sub:'Kümülatif fark · A − B',empty:'Bu yarış için veri yok',render:b=>this.cmp(b)}),
+        panel('race-stints',{title:'Lastik stratejisi · tüm grid',sub:'Bitiş sırasına göre',empty:'Bu yarış için veri yok',render:b=>this.stints(b)}),
+        panel('race-pits',{title:'Pit stop analizi',sub:'Duruş süresi · takım ortalaması',empty:'Bu yarış için veri yok',render:b=>this.pits(b)})));
+  },
+  update(param){
+    const n=getSeason(YEAR).races.length;let r=parseInt(param,10);
+    if(!(r>=1&&r<=n))r=this.S.year===YEAR&&this.S.round?this.S.round:lastRound(YEAR);
+    this.setRound(r,false);
+  },
+  step(d){const n=getSeason(YEAR).races.length;this.setRound(clamp(this.S.round+d,1,n),true)},
+  setRound(r,silent){
+    const S_=this.S;S_.round=r;S_.year=YEAR;S_.vis=null;
+    if(silent)silentHash('yaris-analizi/'+r);
+    this.cRace.setValue(r);
+    const rc=getSeason(YEAR).races[r-1],det=getDetail(YEAR,r);
+    if(det){S_.A=det.rows[0].code;S_.B=det.rows[1].code;this.cA.setValue(S_.A);this.cB.setValue(S_.B)}
+    this.info.textContent='';
+    this.info.append(h('b',null,rc.track.gp+' GP'),h('span',null,rc.track.circuit),h('span',null,fmtDate(rc.date)),h('span',null,rc.track.laps+' tur'),rc.cancelled?h('span',{class:'tag-dnf'},'İPTAL'):h('span',null,'Kazanan: '+det.rows[0].code));
+    this.load();
+  },
+  load(){
+    const tk=++this.S.token;
+    [...this.IDS,'race-ml'].forEach(id=>{PANELS[id].override='loading';renderPanel(id)});
+    const d1=reduced()?250:650,d2=reduced()?350:1200;
+    setTimeout(()=>{if(tk!==this.S.token)return;this.IDS.forEach(id=>{PANELS[id].override=null;renderPanel(id)})},d1);
+    setTimeout(()=>{if(tk!==this.S.token)return;PANELS['race-ml'].override=null;renderPanel('race-ml')},d2);
+  },
+  det(){return getDetail(YEAR,this.S.round)},
+  results(body){
+    const det=this.det();if(!det)return 'empty';
+    body.append(h('div',{class:'table-scroll',tabindex:'0',role:'region','aria-label':'Yarış sonuç tablosu'},
+      h('table',{class:'data-table'},h('caption',{class:'sr-only'},det.t.gp+' GP sonuçları'),
+        h('thead',null,h('tr',null,['Poz','Pilot','Takım','Grid','+/−','Süre / Fark','Pit','En iyi tur','Puan'].map((c,i)=>h('th',{scope:'col',class:i>=3&&i!==5?'r':null},c)))),
+        h('tbody',null,det.rows.map(x=>{const d=drvByCode(x.code),t=teamById(x.team),gain=x.dnf?null:x.grid-x.pos;
+          return h('tr',null,
+            h('td',null,x.dnf?h('span',{class:'tag-dnf'},'DNF'):h('span',{class:'pos pos-'+x.pos},x.pos)),
+            h('td',null,h('span',{class:'cell-driver',style:'--team:'+t.color},h('span',{class:'stripe'}),h('b',null,d.code),h('span',null,d.name))),
+            h('td',{style:'color:var(--c-text-2)'},t.name),
+            h('td',{class:'r num'},x.grid),
+            h('td',{class:'r'},gain==null?h('span',{class:'chg chg-same'},'—'):gain>0?h('span',{class:'chg chg-up'},'▲'+gain):gain<0?h('span',{class:'chg chg-down'},'▼'+(-gain)):h('span',{class:'chg chg-same'},'±0')),
+            h('td',{class:'num'},x.gapTxt),
+            h('td',{class:'r num'},x.pitStops.length),
+            h('td',{class:'r num',style:x===det.fastest?'color:var(--c-accent);font-weight:700':null},fmtLap(x.best)),
+            h('td',{class:'r num'},h('b',null,x.points)))})))));
+  },
+  laps(body){
+    const det=this.det();if(!det)return 'empty';const S_=this.S;
+    if(!S_.vis)S_.vis=new Set(det.rows.slice(0,5).map(x=>x.code));
+    const seen={};
+    const series=det.rows.map(x=>{const t=teamById(x.team);const dash=seen[t.id]?'5 4':null;seen[t.id]=1;
+      return{key:x.code,name:x.code,color:t.color,dash,width:1.8,values:x.laps.map((o,i)=>o&&!o.pit&&i>0?o.t:null),hidden:!S_.vis.has(x.code)}});
+    const host=h('div');let chart;
+    const chips=h('div',{class:'chip-row',role:'group','aria-label':'Grafikte gösterilecek pilotlar'});
+    const sync=()=>{series.forEach(s=>s.hidden=!S_.vis.has(s.key));chips.querySelectorAll('[data-code]').forEach(c=>c.setAttribute('aria-pressed',String(S_.vis.has(c.dataset.code))));chart.redraw()};
+    chips.append(
+      h('button',{type:'button',class:'chip chip-ctrl',onclick:()=>{S_.vis=new Set(det.rows.slice(0,5).map(x=>x.code));sync()}},'İlk 5'),
+      h('button',{type:'button',class:'chip chip-ctrl',onclick:()=>{S_.vis=new Set(det.rows.map(x=>x.code));sync()}},'Tümü'),
+      h('button',{type:'button',class:'chip chip-ctrl',onclick:()=>{S_.vis=new Set();sync()}},'Temizle'),
+      ...det.rows.map(x=>h('button',{type:'button',class:'chip','data-code':x.code,style:'--team:'+teamById(x.team).color,'aria-pressed':String(S_.vis.has(x.code)),onclick:()=>{S_.vis.has(x.code)?S_.vis.delete(x.code):S_.vis.add(x.code);sync()}},h('i'),x.code)));
+    body.append(chips,host,h('p',{class:'note'},'Aynı takımın ikinci pilotu kesikli çizgiyle gösterilir.'));
+    chart=lineChart(host,{aria:'Tüm pilotların tur süresi grafiği',height:320,x:det.rows[0].laps.map((_,i)=>String(i+1)),xTitle:i=>'Tur '+(i+1),series,yFmt:fmtLapShort,tipFmt:fmtLap,tipSort:'asc',emptyText:'Grafikte gösterilecek pilot seçin'});
+  },
+  cmp(body){
+    const det=this.det();if(!det)return 'empty';const S_=this.S;
+    const a=det.rows.find(x=>x.code===S_.A),b=det.rows.find(x=>x.code===S_.B);
+    const ca=teamById(a.team).color,cb0=teamById(b.team).color,cb=cb0===ca?'#eceef1':cb0;
+    let ta=0,tb=0;const gap=det.rows[0].laps.map((_,i)=>{const la=a.laps[i],lb=b.laps[i];if(!la||!lb)return null;ta+=la.t;tb+=lb.t;return ta-tb});
+    const pa=avg(a.pitStops.map(p=>p.still)),pb=avg(b.pitStops.map(p=>p.still));
+    const host=h('div');
+    body.append(h('div',{class:'cmp-pickers'},this.cA,h('span',{class:'vs-head','aria-hidden':'true',style:'padding-bottom:12px'},'VS'),this.cB),
+      h('dl',{class:'kpis',style:'margin:0 0 16px'},
+        h('div',{class:'kpi'},h('dt',null,'Bitiş A / B'),h('dd',null,(a.dnf?'DNF':'P'+a.pos)+' / '+(b.dnf?'DNF':'P'+b.pos))),
+        h('div',{class:'kpi'},h('dt',null,'Δ en iyi tur'),h('dd',{class:deltaClass(a.best-b.best)},fmtSigned(a.best-b.best))),
+        h('div',{class:'kpi'},h('dt',null,'Δ hız tuzağı'),h('dd',{class:deltaClass(a.speed-b.speed,false)},fmtSigned(a.speed-b.speed,1,''))),
+        h('div',{class:'kpi'},h('dt',null,'Δ ort. pit'),h('dd',{class:isFinite(pa-pb)?deltaClass(pa-pb):''},isFinite(pa-pb)?fmtSigned(pa-pb,2):'—'))),
+      host,legend([{name:'Kümülatif fark (negatif = A önde)',color:'#c8f04a'},{name:'Tur farkı A − B',color:ca,dash:true}]));
+    lineChart(host,{aria:`${a.code} ile ${b.code} arasındaki kümülatif süre farkı`,height:240,ml:52,zero:true,x:gap.map((_,i)=>String(i+1)),xTitle:i=>'Tur '+(i+1),
+      series:[{key:'g',name:'Kümülatif',color:'#c8f04a',values:gap,width:2.4},{key:'l',name:'Tur farkı',color:ca,values:det.rows[0].laps.map((_,i)=>{const la=a.laps[i],lb=b.laps[i];return la&&lb&&!la.pit&&!lb.pit&&i>0?la.t-lb.t:null}),width:1.4,dash:'3 3'}],
+      yFmt:v=>(v>0?'+':'')+v.toFixed(1)+'s',tipFmt:v=>fmtSigned(v)});
+  },
+  stints(body){
+    const det=this.det();if(!det)return 'empty';
+    body.append(stintStrip(det.rows.map(x=>({label:x.code,color:teamById(x.team).color,stints:x.stints,dnfLap:x.dnf?x.dnfLap:null})),det.t.laps));
+  },
+  pits(body){
+    const det=this.det();if(!det)return 'empty';
+    const all=det.rows.flatMap(x=>x.pitStops.map(p=>({...p,code:x.code,team:x.team})));
+    if(!all.length)return 'empty';
+    const fastest=[...all].sort((a,b)=>a.still-b.still);
+    const teamAvg=TEAMS.map(t=>{const v=all.filter(p=>p.team===t.id).map(p=>p.still);return{t,v:v.length?avg(v):null,n:v.length}}).filter(o=>o.v!=null).sort((a,b)=>a.v-b.v);
+    body.append(h('dl',{class:'kpis',style:'margin:0 0 16px'},
+        h('div',{class:'kpi'},h('dt',null,'Toplam pit'),h('dd',null,h('span',{'data-count':all.length},'0'))),
+        h('div',{class:'kpi'},h('dt',null,'En hızlı duruş'),h('dd',null,fastest[0].still.toFixed(2)+'s')),
+        h('div',{class:'kpi'},h('dt',null,'Ortalama'),h('dd',null,avg(all.map(p=>p.still)).toFixed(2)+'s')),
+        h('div',{class:'kpi'},h('dt',null,'Ort. pit / pilot'),h('dd',null,fmtNum(all.length/det.rows.length,2)))),
+      h('div',{class:'two-col'},
+        h('div',null,h('h4',{class:'sub-h',style:'margin-top:0'},'En hızlı 10 duruş'),barList(fastest.slice(0,10).map(p=>({label:p.code,sub:'T'+p.lap,value:p.still,color:teamById(p.team).color,tip:`${p.code} · ${p.lap}. tur\nDuruş ${p.still.toFixed(2)}s · pit yolu ${p.lane.toFixed(1)}s`})),{fmt:v=>v.toFixed(2)+'s',max:Math.max(4,fastest[Math.min(9,fastest.length-1)].still),label:'En hızlı 10 pit stop'})),
+        h('div',null,h('h4',{class:'sub-h',style:'margin-top:0'},'Takım ortalaması'),barList(teamAvg.map(o=>({label:o.t.id,sub:o.n+' duruş',value:o.v,color:o.t.color,tip:`${o.t.name}\nOrt. ${o.v.toFixed(2)}s · ${o.n} duruş`})),{fmt:v=>v.toFixed(2)+'s',max:Math.max(...teamAvg.map(o=>o.v)),label:'Takım ortalama pit süreleri'}))));
+  },
+  ml(body){
+    const pr=predict(YEAR,this.S.round);if(!pr)return 'empty';
+    body.append(h('div',{class:'ml-head'},
+        h('div',null,h('p',{class:'ml-model'},'Model · GBM-rank v0.4 (simüle)'),h('p',{class:'ml-model'},'Özellik: grid · son 3 yarış formu')),
+        h('div',{style:'text-align:right'},h('p',{class:'ml-model'},'MAE'),h('p',{class:'ml-mae'},h('span',{'data-count':pr.mae,'data-dec':2},'0'),h('small',null,'poz.')))),
+      h('div',{class:'table-scroll'},h('table',{class:'data-table',style:'min-width:340px'},
+        h('caption',{class:'sr-only'},'Tahmini sıralama ve gerçek sonuç'),
+        h('thead',null,h('tr',null,h('th',{scope:'col'},'Tah.'),h('th',{scope:'col'},'Pilot'),h('th',{scope:'col',class:'r'},'Gerçek'),h('th',{scope:'col',class:'r'},'Hata'))),
+        h('tbody',null,pr.rows.slice(0,10).map(o=>{const d=drvByCode(o.code),t=teamById(o.team),err=o.actual?o.pred-o.actual:null;
+          return h('tr',null,h('td',null,h('span',{class:'pos'},o.pred)),h('td',null,h('span',{class:'cell-driver',style:'--team:'+t.color},h('span',{class:'stripe'}),h('b',null,d.code),h('span',null,t.id))),
+            h('td',{class:'r num'},o.actual?'P'+o.actual:h('span',{class:'tag-dnf'},'DNF')),
+            h('td',{class:'r'},err==null?'—':h('span',{class:'delta '+(err===0?'delta-good':Math.abs(err)<=2?'delta-flat':'delta-bad')},err===0?'✓':(err>0?'+':'−')+Math.abs(err))))})))),
+      h('p',{class:'note'},`İlk 3 isabeti: ${pr.top3hit}/3 · Sezon ort. MAE ${fmtNum(seasonMAE(YEAR),2)}`),
+      h('div',{class:'ml-warn',role:'note'},h('b',null,'TAHMİN'),h('span',null,'Bu kart istatistiksel bir model çıktısıdır ve örnek veriyle üretilmiştir; yarış sonucu yerine kullanılmamalıdır.')));
+  }
+};
+
+/* =========================================================
+   Yönlendirici & global kontroller
+   ========================================================= */
+function setYear(y){
+  y=+y;if(y===YEAR)return;YEAR=y;
+  document.getElementById('season-select').value=String(y);
+  V.tracks.S.track=null;
+  if(currentView)V[currentView].update(null);
+}
+function route(){
+  const parts=location.hash.replace(/^#\/?/,'').split('/');
+  const name=ROUTES[parts[0]]||'home',param=parts[1]?decodeURIComponent(parts[1]):null;
+  const changed=name!==currentView;
+  const sec=document.getElementById('view-'+name);
+  if(!V[name].mounted){V[name].mount(sec);V[name].mounted=true}
+  if(changed){
+    document.querySelectorAll('.view').forEach(v=>{v.hidden=v!==sec;v.classList.remove('is-entering')});
+    if(!reduced()){void sec.offsetWidth;sec.classList.add('is-entering')}
+    document.querySelectorAll('[data-route]').forEach(a=>{if(a.dataset.route===name)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+    document.title=TITLES[name]+' · PITWALL';
+    const prev=currentView;currentView=name;
+    V[name].update(param);
+    if(prev){window.scrollTo(0,0);const hd=sec.querySelector('#'+name+'-h');hd&&hd.focus({preventScroll:true})}
+  }else V[name].update(param);
+}
+document.getElementById('season-select').addEventListener('change',e=>setYear(e.target.value));
+document.getElementById('state-select').addEventListener('change',e=>{
+  PREVIEW=e.target.value;
+  Object.values(PANELS).forEach(p=>{p.override=null});
+  Object.keys(PANELS).forEach(renderPanel);
+});
+addEventListener('hashchange',route);
+RM.addEventListener&&RM.addEventListener('change',()=>{if(currentView)V[currentView].update(null)});
+if(!location.hash)history.replaceState(null,'','#/ana-sayfa');
+route();
+</script>
+</body>
+</html>
