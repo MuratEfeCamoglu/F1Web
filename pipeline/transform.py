@@ -97,7 +97,8 @@ def season(year: int, schedule: list[dict], result_races: list[dict], colors: di
         tracks.setdefault(circ["circuitId"], {
             "id": circ["circuitId"], "gp": GP_TR.get(loc["country"], loc["country"]),
             "circuit": circ["circuitName"], "cc": CC_COUNTRY.get(loc["country"]),
-            "laps": max((int(x["laps"]) for x in r["Results"]), default=None) if r else None, "km": None})
+            "laps": max((int(x["laps"]) for x in r["Results"]), default=None) if r else None,
+            "km": meta.get("km", {}).get(str(year), {}).get(circ["circuitId"])})
         if r:
             for x in r["Results"]:
                 c, dr = x["Constructor"], x["Driver"]

@@ -12,5 +12,6 @@
 **Kullanıcı talimatları:** prompt v7; Caveman + Ponytail; tasarım HTML'i değiştirilmez; sahte veri gerçek gösterilmez.
 
 **teams_meta:** 2026 tam (formula1.com takım sayfaları, Ara 2026 anlık). 2024/2025 bilinçli null (kapsam: yalnız son sezon) → UI "—". Önizleme seçicisi kaldırıldı.
-**Açık:** pist km yok. API araştırması: anahtarsız kaynak yok; api-sports.io `/teams` (ücretsiz anahtar) reddedildi → statik formula1.com verisi.
+**Pist km:** `pipeline/static/circuits_km.json` (2026, 23 pist, formula1.com race sayfaları "Circuit Length"); 2024/2025 null. Not: 2026 R16 "Bahrain GP in Malaysia" = Sepang.
+**Açık:** API araştırması: anahtarsız kaynak yok; api-sports.io `/teams` (ücretsiz anahtar) reddedildi → statik formula1.com verisi.
 **Sonraki:** yayın (statik host) kullanıcı onayıyla.

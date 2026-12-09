@@ -71,3 +71,13 @@ def test_match_session():
     s = T.match_session(OF["sessions"], "2026-03-08")
     assert s and s["session_key"] == 11234
     assert T.match_session(OF["sessions"], "2026-06-01") is None
+
+
+def test_track_km_from_meta():
+    colors = {}
+    cid = JO["schedule"][0]["Circuit"]["circuitId"]
+    s = T.season(2026, JO["schedule"], [JO["race"]], colors, {"km": {"2026": {cid: 5.278}}}, date(2026, 3, 20))
+    t = next(x for x in s["tracks"] if x["id"] == cid)
+    assert t["km"] == 5.278
+    s25 = T.season(2025, JO["schedule"], [JO["race"]], colors, {"km": {"2026": {cid: 5.278}}}, date(2026, 3, 20))
+    assert all(x["km"] is None for x in s25["tracks"])

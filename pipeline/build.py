@@ -13,6 +13,7 @@ J = "https://api.jolpi.ca/ergast/f1"
 O = "https://api.openf1.org/v1"
 OUT = Path(__file__).resolve().parent.parent / "web" / "data"
 META = Path(__file__).resolve().parent / "static" / "teams_meta.json"
+KM = META.with_name("circuits_km.json")
 
 
 def _round(o):
@@ -73,7 +74,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--years", type=int, nargs="+", default=[2026, 2025, 2024])
     years = ap.parse_args().years
-    meta = json.loads(META.read_text())
+    meta = {**json.loads(META.read_text()), "km": json.loads(KM.read_text())}
     seasons = {}
     for y in years:
         seasons[y], n = build_year(y, meta)
