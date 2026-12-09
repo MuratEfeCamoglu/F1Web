@@ -1,0 +1,1115 @@
+'use strict';
+/* =========================================================
+   Yardımcılar
+   ========================================================= */
+const RM = matchMedia('(prefers-reduced-motion: reduce)');
+const reduced = () => RM.matches;
+
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+const sum = a => a.reduce((x,y)=>x+y,0);
+const avg = a => a.length ? sum(a)/a.length : NaN;
+const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function h(tag,attrs,...kids){
+  const e=document.createElement(tag);
+  if(attrs)for(const[k,v]of Object.entries(attrs)){
+    if(v==null||v===false)continue;
+    if(k==='class')e.className=v;
+    else if(k.startsWith('on')&&typeof v==='function')e.addEventListener(k.slice(2),v);
+    else e.setAttribute(k,v===true?'':String(v));
+  }
+  for(const kd of kids.flat(Infinity)){if(kd==null||kd===false)continue;e.append(kd.nodeType?kd:document.createTextNode(String(kd)))}
+  return e;
+}
+function S(tag,attrs,...kids){
+  const e=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  if(attrs)for(const[k,v]of Object.entries(attrs)){if(v!=null&&v!==false)e.setAttribute(k,String(v))}
+  for(const kd of kids.flat(Infinity)){if(kd==null)continue;e.append(kd.nodeType?kd:document.createTextNode(String(kd)))}
+  return e;
+}
+const svgFrom = str => {const d=document.createElement('div');d.innerHTML=str.trim();return d.firstElementChild};
+
+const fmtLap = s => {if(s==null||!isFinite(s))return '—';const m=Math.floor(s/60);return m+':'+(s-m*60).toFixed(3).padStart(6,'0')};
+const fmtLapShort = s => fmtLap(s).slice(0,-2);
+const fmtSigned = (d,dec=3,u='s') => !isFinite(d)?'—':(d>0.0005?'+':d<-0.0005?'−':'±')+Math.abs(d).toFixed(dec)+u;
+const fmtNum = (n,dec=0) => n!=null&&isFinite(n)?n.toLocaleString('tr-TR',{minimumFractionDigits:dec,maximumFractionDigits:dec}):'—';
+const fmtDate = d => d.toLocaleDateString('tr-TR',{day:'numeric',month:'short',year:'numeric'});
+function deltaClass(d,lowerBetter=true){if(Math.abs(d)<0.0005)return 'delta delta-flat';return 'delta '+((d<0)===lowerBetter?'delta-good':'delta-bad')}
+
+function luminance(hex){const n=parseInt(hex.slice(1),16);const c=[n>>16&255,n>>8&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2]}
+function mix(hexA,hexB,t){const a=parseInt(hexA.slice(1),16),b=parseInt(hexB.slice(1),16);const ch=s=>Math.round(((a>>s)&255)*t+((b>>s)&255)*(1-t));return '#'+[16,8,0].map(s=>ch(s).toString(16).padStart(2,'0')).join('')}
+const inkFor = bg => {const L=luminance(bg);return (L+.05)/(.0034+.05) >= (1.05)/(L+.05) ? '#0a0b0d' : '#eceef1'};
+
+/* =========================================================
+   VERİ KATMANI (web/data/*.json → görünümlerin beklediği şekiller)
+   ========================================================= */
+let SAMPLE=false,INDEX=null;
+let TEAMS=[],DRIVERS=[],TRACKS=[];
+let YEARS=[];
+const CNAME={S:'Yumuşak',M:'Orta',H:'Sert',I:'Ara',W:'Islak',U:'Bilinmiyor'};
+const DASH='—';
+
+const FALLBACK_TEAM={id:'?',short:'?',name:DASH,color:'#8a919c',car:DASH,principal:DASH,tech:DASH};
+const teamById = id => TEAMS.find(t=>t.id===id)||{...FALLBACK_TEAM,id,name:id||DASH};
+const drvByCode = c => DRIVERS.find(d=>d.code===c)||{code:c,name:c,num:'',cc:'',team:''};
+const trackById = id => TRACKS.find(t=>t.id===id);
+const teamDrivers = id => DRIVERS.filter(d=>d.team===id);
+const kmTxt = t => t.km!=null?fmtNum(t.km,3)+' km':DASH;
+const shortOf = s => (s||'').replace(/[^\p{L} ]/gu,'').trim().split(/\s+/)[0].slice(0,3).toLocaleUpperCase('tr');
+
+async function fetchJSON(url){
+  const r=await fetch(url,{cache:'no-cache'});
+  if(!r.ok){const e=new Error(url+' → HTTP '+r.status);e.status=r.status;throw e}
+  return r.json();
+}
+
+const SEASON={},PRED={};
+function normalizeSeason(raw){
+  const tracks=Object.fromEntries((raw.tracks||[]).map(t=>[t.id,{...t,code:shortOf(t.gp)}]));
+  const teams=(raw.teams||[]).map(t=>({...t,short:shortOf(t.name),car:t.car??DASH,principal:t.principal??DASH,tech:t.tech??DASH}));
+  const races=(raw.races||[]).slice().sort((a,b)=>a.round-b.round).map(r=>{
+    const cancelled=!!r.cancelled,results=r.results||[],pending=!cancelled&&!results.length;
+    return{...r,cancelled,pending,off:cancelled||pending,results,track:tracks[r.track_id]||{id:r.track_id,gp:r.track_id,circuit:r.track_id,cc:'',laps:0,km:null,code:shortOf(r.track_id)},date:new Date(r.date+'T12:00:00')};
+  });
+  return{year:raw.year,teams,drivers:raw.drivers||[],races,periods:(raw.periods||[]).filter(p=>p.length)};
+}
+function getSeason(y){return SEASON[y]}
+function applySeason(y){
+  const s=SEASON[y];TEAMS=s.teams;DRIVERS=s.drivers;
+  TRACKS=[];s.races.forEach(r=>{if(!TRACKS.includes(r.track))TRACKS.push(r.track)});
+}
+async function loadYear(y){
+  if(SEASON[y])return;
+  const [raw,pred]=await Promise.all([fetchJSON(`data/${y}/season.json`),fetchJSON(`data/${y}/predictions.json`).catch(()=>null)]);
+  SEASON[y]=normalizeSeason(raw);PRED[y]=pred;
+}
+const noData = rc => !rc||rc.off;
+function lastRound(y){const rs=getSeason(y).races;for(let i=rs.length-1;i>=0;i--)if(!rs[i].off)return i+1;return 1}
+function completedCount(y,upto=Infinity){return getSeason(y).races.slice(0,upto).filter(r=>!r.off).length}
+
+const ST_CACHE={};
+function standings(y,kind,upto=Infinity){
+  const key=y+kind+upto;if(ST_CACHE[key])return ST_CACHE[key];
+  const s=getSeason(y);
+  const ids=kind==='driver'?s.drivers.map(d=>d.code):s.teams.map(t=>t.id);
+  const calc=u=>{
+    const o={};ids.forEach(i=>o[i]={id:i,pts:0,wins:0,pods:0,best:99});
+    s.races.slice(0,u).forEach(rc=>rc.results.forEach(x=>{const e=o[kind==='driver'?x.code:x.team];if(!e)return;e.pts+=x.points;if(x.pos===1)e.wins++;if(x.pos&&x.pos<=3)e.pods++;if(x.pos)e.best=Math.min(e.best,x.pos)}));
+    return Object.values(o).sort((a,b)=>b.pts-a.pts||b.wins-a.wins||a.best-b.best||(a.id<b.id?-1:1)).map((e,k)=>({...e,pos:k+1}));
+  };
+  const cur=calc(upto);
+  let li=Math.min(upto,s.races.length)-1;while(li>=0&&s.races[li].off)li--;
+  const prev=li>0?calc(li):null;
+  cur.forEach(o=>{o.prevPos=prev?prev.find(p=>p.id===o.id).pos:o.pos});
+  return ST_CACHE[key]=cur;
+}
+function cumulative(y,kind,id){
+  let acc=0;return getSeason(y).races.map(rc=>{if(rc.pending)return null;rc.results.forEach(x=>{if((kind==='driver'?x.code:x.team)===id)acc+=x.points});return acc});
+}
+function driverStats(y,code){
+  let starts=0,wins=0,pods=0,pts=0,dnfs=0;const fins=[],grids=[];
+  getSeason(y).races.forEach(rc=>{if(rc.off)return;const x=rc.results.find(r=>r.code===code);if(!x)return;starts++;pts+=x.points;if(x.grid!=null)grids.push(x.grid);if(x.dnf)dnfs++;else if(x.pos){fins.push(x.pos);if(x.pos===1)wins++;if(x.pos<=3)pods++}});
+  return{starts,wins,pods,pts,dnfs,avgFin:avg(fins),avgGrid:avg(grids)};
+}
+
+/* ---- yarış detayı: race_{round}.json (tembel yükleme, önbellek) ---- */
+const DETAIL={};           // 'y-round' → {state:'loading'|'ready'|'error'|'missing', raw, merged, promise}
+function loadDetail(y,round,force){
+  const key=y+'-'+round,c=DETAIL[key];
+  if(c&&!force&&c.state!=='error')return c.promise||Promise.resolve();
+  const e=DETAIL[key]={state:'loading'};
+  e.promise=fetchJSON(`data/${y}/race_${round}.json`).then(raw=>{e.raw=raw;e.state='ready'},err=>{e.state=err.status===404?'missing':'error'}).then(()=>{e.promise=null});
+  return e.promise;
+}
+function detailState(y,round){
+  const rc=getSeason(y).races[round-1];
+  if(noData(rc))return 'none';
+  const c=DETAIL[y+'-'+round];
+  if(!c){loadDetail(y,round);return 'loading'}
+  return c.state;
+}
+function getDetail(y,round){
+  const c=DETAIL[y+'-'+round];
+  if(!c||c.state!=='ready')return null;
+  if(c.merged)return c.merged;
+  const rc=getSeason(y).races[round-1],t=rc.track,raw=c.raw;
+  const byCode=new Map((raw.rows||[]).map(r=>[r.code,r]));
+  const rows=rc.results.map(x=>{
+    const d=byCode.get(x.code)||{};
+    const pitStops=(d.pitStops||[]).filter(p=>p.still!=null||p.lane!=null).map(p=>({lap:p.lap,lane:p.lane,fb:p.still==null,still:p.still??p.lane}));
+    return{...x,laps:d.laps||[],stints:(d.stints||[]).map(s=>({...s,c:s.c||'U'})),best:d.best??NaN,sectors:d.sectors||[NaN,NaN,NaN],speed:d.speed??NaN,pitStops,total:d.total??null,
+      gapTxt:d.gapTxt??(x.dnf?'DNF'+(x.dnfLap?' · T'+x.dnfLap:''):DASH)};
+  });
+  const lapsRef=Array.from({length:Math.max(t.laps||0,...rows.map(r=>r.laps.length))},()=>null);
+  const fin=rows.filter(r=>isFinite(r.best));
+  const fastest=raw.fastest?{code:raw.fastest.code,best:raw.fastest.t}:fin.length?(m=>({code:m.code,best:m.best}))(fin.reduce((m,x)=>x.best<m.best?x:m)):{code:null,best:NaN};
+  const sp=rows.map(r=>r.speed).filter(isFinite);
+  const vmin=sp.length?Math.floor(Math.min(...sp)/10)*10-10:280,vmax=sp.length?Math.ceil(Math.max(...sp)/10)*10+10:360;
+  return c.merged={y,round,rc,t,rows,fastest,lapsRef,vmin,vmax,anyFallback:rows.some(r=>r.pitStops.some(p=>p.fb))};
+}
+
+/* ---- ML tahmini: predictions.json (walk-forward, backend üretir) ---- */
+function predict(y,round){
+  const p=PRED[y]&&PRED[y].races&&PRED[y].races[round];
+  return p?{...p,rows:p.rows.slice().sort((a,b)=>a.pred-b.pred)}:null;
+}
+const seasonMAE = y => PRED[y]&&PRED[y].mae!=null?PRED[y].mae:NaN;
+const baselineMAE = y => PRED[y]&&PRED[y].baseline_mae!=null?PRED[y].baseline_mae:NaN;
+
+/* ---- pist şeması (kurgusal, sade) ---- */
+function trackPath(id){
+  const r=mulberry32(hashStr(id)*3+1),N=14,pts=[];
+  const p1=r()*6.28,p2=r()*6.28,p3=r()*6.28,sx=.8+r()*.4,sy=.8+r()*.35;
+  for(let i=0;i<N;i++){
+    const a=i/N*Math.PI*2;
+    const rad=.6+.2*Math.sin(2*a+p1)+.11*Math.sin(3*a+p2)+.06*Math.sin(5*a+p3)+(r()-.5)*.1;
+    pts.push([100+Math.cos(a)*rad*78*sx,100+Math.sin(a)*rad*78*sy]);
+  }
+  let d='M'+pts[0][0].toFixed(1)+' '+pts[0][1].toFixed(1);
+  for(let i=0;i<N;i++){
+    const p0=pts[(i-1+N)%N],p1_=pts[i],p2_=pts[(i+1)%N],p3_=pts[(i+2)%N];
+    const c1=[p1_[0]+(p2_[0]-p0[0])/6,p1_[1]+(p2_[1]-p0[1])/6],c2=[p2_[0]-(p3_[0]-p1_[0])/6,p2_[1]-(p3_[1]-p1_[1])/6];
+    d+=` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2_[0].toFixed(1)} ${p2_[1].toFixed(1)}`;
+  }
+  return{d:d+'Z',start:pts[0]};
+}
+function trackSVG(id,{animate=false,label}={}){
+  const {d,start}=trackPath(id);
+  const car=animate&&!reduced()?`<circle r="5" class="trk-car"><animateMotion dur="7s" repeatCount="indefinite" path="${d}"/></circle>`:'';
+  const aria=label?`role="img" aria-label="${esc(label)}"`:'aria-hidden="true"';
+  return svgFrom(`<svg class="track-svg" viewBox="0 0 200 200" ${aria}><path class="trk-base" d="${d}" stroke-width="14"/><path class="trk-line" d="${d}" stroke-width="3"/><rect class="trk-start" x="${(start[0]-7).toFixed(1)}" y="${(start[1]-2).toFixed(1)}" width="14" height="4"/>${car}</svg>`);
+}
+/* ---- sade araç silueti ---- */
+function carSVG(t){
+  return svgFrom(`<svg viewBox="0 0 260 70" role="img" aria-label="${esc(t.name)} araç silueti"><rect x="6" y="49" width="40" height="5" rx="1" fill="${esc(t.color)}"/><path d="M12 47 C46 45 78 42 104 35 L126 32 C132 24 141 20 151 20 L160 20 C166 25 170 31 179 33 L222 35 L228 30 L228 48 L12 52 Z" fill="${esc(t.color)}"/><path d="M60 46 L200 43" stroke="#0a0b0d" stroke-width="2" opacity=".35"/><path d="M127 32 Q138 16 158 21" fill="none" stroke="#eceef1" stroke-width="3" stroke-linecap="round"/><rect x="224" y="14" width="28" height="7" rx="1" fill="${esc(t.color)}"/><rect x="246" y="14" width="6" height="34" fill="${esc(t.color)}" opacity=".8"/><circle cx="54" cy="50" r="14" fill="#0a0b0d" stroke="#3b414b" stroke-width="3"/><circle cx="206" cy="50" r="15" fill="#0a0b0d" stroke="#3b414b" stroke-width="3"/><circle cx="54" cy="50" r="4" fill="#3b414b"/><circle cx="206" cy="50" r="4" fill="#3b414b"/></svg>`);
+}
+const monogram = (t,size='') => h('span',{class:'monogram'+(size?' monogram-'+size:''),style:'--team:'+t.color,'aria-hidden':'true'},t.short);
+const sampleBadge = () => SAMPLE?h('span',{class:'badge-sample'},'ÖRNEK VERİ'):null;
+function sparkline(values,color,label){
+  const vals=values.filter(v=>v!=null),mx=Math.max(1,...vals),n=vals.length;
+  const pts=vals.map((v,i)=>`${(i/(n-1||1)*200).toFixed(1)},${(38-v/mx*34).toFixed(1)}`).join(' ');
+  return svgFrom(`<svg class="spark" viewBox="0 0 200 40" preserveAspectRatio="none" ${label?`role="img" aria-label="${esc(label)}"`:'aria-hidden="true"'}><polyline points="0,38 ${pts} 200,38" fill="${esc(color)}" opacity=".12"/><polyline points="${pts}" fill="none" stroke="${esc(color)}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`);
+}
+function stat(label,val,dec=0,suffix=''){
+  return h('div',{class:'stat'},h('dt',null,label),h('dd',null,h('span',{class:'num','data-count':isFinite(val)?val:'','data-dec':dec,'data-suffix':suffix},isFinite(val)?'0':'—')));
+}
+
+/* =========================================================
+   UI çekirdeği: tooltip, sayaç, panel durumları
+   ========================================================= */
+const tipEl=document.getElementById('tip');
+function showTip(t){
+  tipEl.textContent=t.dataset.tip;tipEl.hidden=false;
+  const b=t.getBoundingClientRect(),w=tipEl.offsetWidth,hh=tipEl.offsetHeight;
+  let x=b.left+b.width/2-w/2,y=b.top-hh-8;
+  if(y<8)y=b.bottom+8;
+  tipEl.style.left=clamp(x,8,innerWidth-w-8)+'px';tipEl.style.top=y+'px';
+}
+document.addEventListener('pointerover',e=>{const t=e.target.closest('[data-tip]');if(t)showTip(t)});
+document.addEventListener('pointerout',e=>{const t=e.target.closest('[data-tip]');if(t&&!t.contains(e.relatedTarget))tipEl.hidden=true});
+document.addEventListener('focusin',e=>{const t=e.target.closest&&e.target.closest('[data-tip]');if(t)showTip(t)});
+document.addEventListener('focusout',()=>{tipEl.hidden=true});
+addEventListener('scroll',()=>{tipEl.hidden=true},{passive:true});
+
+function countUp(root){
+  root.querySelectorAll('[data-count]').forEach(el=>{
+    const raw=el.dataset.count;if(raw===''){el.textContent='—';return}
+    const to=parseFloat(raw),dec=+(el.dataset.dec||0),suf=el.dataset.suffix||'';
+    const f=v=>fmtNum(v,dec)+suf;
+    if(reduced()){el.textContent=f(to);return}
+    const t0=performance.now(),D=900;
+    const tick=now=>{const k=Math.min(1,(now-t0)/D),e=1-Math.pow(1-k,3);el.textContent=f(to*e);if(k<1)requestAnimationFrame(tick)};
+    requestAnimationFrame(tick);
+  });
+}
+
+const ICON={
+  empty:'<svg class="state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 18h16M6 18V9l6-4 6 4v9"/><path d="M10 13h4"/></svg>',
+  error:'<svg class="state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg>'
+};
+function stateLoading(){
+  return h('div',{class:'state state-loading',role:'status','aria-label':'Veriler yükleniyor'},
+    h('span',{class:'sk sk-40'}),h('span',{class:'sk sk-lg'}),
+    h('div',{class:'sk-row'},h('span',{class:'sk sk-md'}),h('span',{class:'sk sk-md'}),h('span',{class:'sk sk-md'})),
+    h('span',{class:'sk sk-80'}),h('span',{class:'sk sk-60'}),h('span',{class:'sr-only'},'Yükleniyor…'));
+}
+function stateEmpty(msg){
+  return h('div',{class:'state state-empty',role:'status'},svgFrom(ICON.empty),h('p',{class:'state-title'},msg||'Bu yarış için veri yok'),h('p',{class:'state-msg'},'Seçimi değiştirin ya da farklı bir sezon deneyin.'));
+}
+function stateError(onRetry){
+  return h('div',{class:'state state-error',role:'alert'},svgFrom(ICON.error),h('p',{class:'state-title'},'Veri kaynağına ulaşılamadı'),h('p',{class:'state-msg'},'Veri dosyası yüklenemedi. Bağlantıyı kontrol edip yeniden deneyin.'),h('button',{type:'button',class:'btn btn-primary btn-sm',onclick:onRetry},'↻ Tekrar dene'));
+}
+
+const PANELS={};let PREVIEW='data';
+function panel(id,{title,sub,render,empty,cls='',sample=true,tools,needs}){
+  const el=h('section',{class:'panel '+cls,'data-panel':id,'aria-labelledby':id+'-t'},
+    h('header',{class:'panel-head'},
+      h('div',null,h('h3',{class:'panel-title',id:id+'-t'},title),sub?h('p',{class:'panel-sub'},sub):null),
+      h('div',{class:'panel-tools'},tools||null,sample?sampleBadge():null)),
+    h('div',{class:'panel-body'}));
+  PANELS[id]={el,render,empty,needs,waiting:null,override:null};
+  return el;
+}
+function renderPanel(id){
+  const p=PANELS[id];if(!p)return;
+  const body=p.el.querySelector('.panel-body');
+  const st=p.override==='data'?null:(p.override||(PREVIEW!=='data'?PREVIEW:null));
+  body.textContent='';body.removeAttribute('aria-busy');p.el.dataset.state=st||'data';
+  if(st==='loading'){body.setAttribute('aria-busy','true');body.append(stateLoading());return}
+  if(st==='empty'){body.append(stateEmpty(typeof p.empty==='function'?p.empty():p.empty));return}
+  if(st==='error'){body.append(stateError(()=>retryPanel(id)));return}
+  const n=p.needs&&p.needs();
+  if(n){
+    const ds=detailState(n.y,n.round),key=n.y+'-'+n.round;
+    if(ds==='loading'){
+      p.el.dataset.state='loading';body.setAttribute('aria-busy','true');body.append(stateLoading());
+      if(p.waiting!==key){p.waiting=key;loadDetail(n.y,n.round).then(()=>{if(p.waiting===key){p.waiting=null;renderPanel(id)}})}
+      return;
+    }
+    p.waiting=null;
+    if(ds==='error'){p.el.dataset.state='error';body.append(stateError(()=>retryPanel(id)));return}
+  }
+  const res=p.render(body);
+  if(res==='empty'){body.textContent='';p.el.dataset.state='empty';body.append(stateEmpty(typeof p.empty==='function'?p.empty():p.empty));return}
+  countUp(body);
+}
+function retryPanel(id){
+  const p=PANELS[id],n=p.needs&&p.needs();
+  if(n&&detailState(n.y,n.round)==='error'){
+    const k=n.y+'-'+n.round;loadDetail(n.y,n.round,true);
+    Object.keys(PANELS).forEach(q=>{const m=PANELS[q].needs&&PANELS[q].needs();if(m&&m.y+'-'+m.round===k)renderPanel(q)});
+    return;
+  }
+p.override='loading';renderPanel(id);
+  setTimeout(()=>{p.override='data';renderPanel(id);const b=p.el.querySelector('.panel-title');b&&b.setAttribute('tabindex','-1');},750);
+}
+const renderPanels = ids => ids.forEach(renderPanel);
+
+/* ---- segmentli kontrol (radio) ---- */
+function segmented({items,value,label,onChange,role='radio'}){
+  const g=h('div',{class:'seg',role:role==='tab'?'tablist':'radiogroup','aria-label':label});
+  const btns=items.map(it=>h('button',{type:'button',class:'seg-btn',role,id:it.id||null,'aria-controls':it.controls||null,onclick:()=>set(it.value,true)},it.label,it.small?h('small',null,it.small):null));
+  function set(v,fire){
+    value=v;
+    btns.forEach((b,i)=>{const on=items[i].value===v;b.setAttribute(role==='tab'?'aria-selected':'aria-checked',String(on));b.tabIndex=on?0:-1});
+    if(fire&&onChange)onChange(v);
+  }
+  g.addEventListener('keydown',e=>{
+    const i=items.findIndex(it=>it.value===value);let j=null;
+    if(e.key==='ArrowRight'||e.key==='ArrowDown')j=(i+1)%items.length;
+    if(e.key==='ArrowLeft'||e.key==='ArrowUp')j=(i-1+items.length)%items.length;
+    if(e.key==='Home')j=0;if(e.key==='End')j=items.length-1;
+    if(j!=null){e.preventDefault();set(items[j].value,true);btns[j].focus()}
+  });
+  g.append(...btns);set(value,false);g.set=v=>set(v,false);
+  return g;
+}
+
+/* ---- aramalı seçici (combobox) ---- */
+let comboSeq=0;
+function combo({label,labelPrefix,getOptions,value,onChange,placeholder}){
+  const id='cb'+(++comboSeq);
+  const input=h('input',{id:id+'-in',class:'combo-input',type:'text',role:'combobox','aria-expanded':'false','aria-controls':id+'-lb','aria-autocomplete':'list',autocomplete:'off',spellcheck:'false',placeholder:placeholder||'Ara…'});
+  const sw=h('span',{class:'combo-swatch','aria-hidden':'true'});
+  const lb=h('ul',{id:id+'-lb',class:'combo-list',role:'listbox','aria-label':label,hidden:true});
+  let cur=value,active=-1,filtered=[];
+  const find=v=>getOptions().find(o=>o.value===v);
+  function sync(){const o=find(cur);input.value=o?o.label:'';sw.style.background=o&&o.color?o.color:'transparent'}
+  function open(q){
+    const ql=(q||'').toLocaleLowerCase('tr');
+    filtered=getOptions().filter(o=>!ql||(o.label+' '+(o.sub||'')+' '+(o.keys||'')).toLocaleLowerCase('tr').includes(ql));
+    lb.textContent='';
+    filtered.forEach((o,i)=>lb.append(h('li',{id:id+'-o'+i,role:'option',class:'combo-opt','aria-selected':String(o.value===cur),onmousedown:e=>{e.preventDefault();choose(o.value)}},
+      h('span',{class:'combo-swatch',style:'background:'+(o.color||'transparent'),'aria-hidden':'true'}),h('span',{class:'combo-opt-label'},o.label),o.sub?h('span',{class:'combo-opt-sub'},o.sub):null)));
+    if(!filtered.length)lb.append(h('li',{class:'combo-none'},'Sonuç bulunamadı'));
+    lb.hidden=false;input.setAttribute('aria-expanded','true');
+    setActive(q?0:filtered.findIndex(o=>o.value===cur));
+  }
+  function close(){lb.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');active=-1}
+  function setActive(i){
+    active=i;[...lb.children].forEach((li,j)=>li.classList.toggle('is-active',j===i));
+    const li=lb.children[i];
+    if(i>=0&&li&&filtered[i]){input.setAttribute('aria-activedescendant',li.id);if(li.offsetTop<lb.scrollTop)lb.scrollTop=li.offsetTop;else if(li.offsetTop+li.offsetHeight>lb.scrollTop+lb.clientHeight)lb.scrollTop=li.offsetTop+li.offsetHeight-lb.clientHeight}
+    else input.removeAttribute('aria-activedescendant');
+  }
+  function choose(v){const changed=v!==cur;cur=v;sync();close();if(changed&&onChange)onChange(v)}
+  input.addEventListener('focus',()=>{input.select();open('')});
+  input.addEventListener('click',()=>{if(lb.hidden)open('')});
+  input.addEventListener('input',()=>open(input.value));
+  input.addEventListener('keydown',e=>{
+    if(e.key==='ArrowDown'){e.preventDefault();if(lb.hidden)open('');else setActive(Math.min(active+1,filtered.length-1))}
+    else if(e.key==='ArrowUp'){e.preventDefault();setActive(Math.max(active-1,0))}
+    else if(e.key==='Enter'){if(!lb.hidden&&active>=0&&filtered[active]){e.preventDefault();choose(filtered[active].value)}}
+    else if(e.key==='Escape'){if(!lb.hidden){e.preventDefault();close();sync()}}
+    else if(e.key==='Tab'){close();sync()}
+  });
+  input.addEventListener('blur',()=>setTimeout(()=>{close();sync()},120));
+  const lab=h('label',{class:'field-label',for:id+'-in'},labelPrefix?h('span',{class:'ab-tag','aria-hidden':'true'},labelPrefix):null,label);
+  const wrap=h('div',{class:'combo field'},lab,h('div',{class:'combo-field'},sw,input,svgFrom('<svg class="combo-chev" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>')),lb);
+  sync();
+  wrap.setValue=v=>{cur=v;sync()};wrap.getValue=()=>cur;
+  return wrap;
+}
+function selectField(id,label,opts,value,onChange){
+  return h('div',{class:'field'},h('label',{class:'field-label',for:id},label),
+    h('select',{id,class:'select',onchange:e=>onChange(e.target.value)},opts.map(o=>h('option',{value:o.v,selected:o.v===value},o.l))));
+}
+
+/* =========================================================
+   Grafikler
+   ========================================================= */
+const RO=new ResizeObserver(entries=>{for(const e of entries){const el=e.target,w=Math.round(e.contentRect.width);if(el._redraw&&w>0&&w!==el._w){el._w=w;el._redraw(false)}}});
+
+function lineChart(host,opt){
+  host.classList.add('chart');host.tabIndex=0;host.setAttribute('role','img');
+  host.setAttribute('aria-label',(opt.aria||'Çizgi grafik')+'. Değerleri okumak için sol ve sağ ok tuşlarını kullanın.');
+  let idx=-1;
+  function draw(anim){
+    const W=Math.max(260,Math.round(host.clientWidth||0)),H=opt.height||260,m={l:opt.ml||58,r:14,t:14,b:28};
+    const n=opt.x.length,ser=opt.series.filter(s=>!s.hidden);
+    host.textContent='';
+    const vals=[];ser.forEach(s=>s.values.forEach(v=>{if(v!=null&&isFinite(v))vals.push(v)}));
+    if(!vals.length||!n){host.append(h('div',{class:'chart-empty'},opt.emptyText||'Gösterilecek seri seçilmedi'));host._setIdx=null;return}
+    let lo=Math.min(...vals),hi=Math.max(...vals);
+    if(opt.zero){lo=Math.min(lo,0);hi=Math.max(hi,0)}
+    const pad=(hi-lo)*.08||1;if(opt.yMin==null)lo-=pad;else lo=opt.yMin;hi+=pad;
+    const iw=W-m.l-m.r,ih=H-m.t-m.b,stepW=iw/Math.max(1,n-1);
+    const X=i=>m.l+(n<=1?iw/2:i*stepW),Y=v=>m.t+(1-(v-lo)/(hi-lo))*ih;
+    const svg=S('svg',{width:W,height:H,viewBox:`0 0 ${W} ${H}`,'aria-hidden':'true'});
+    if(opt.band){const[a,b]=opt.band;const x1=Math.max(m.l,X(a)-stepW/2),x2=Math.min(W-m.r,X(b)+stepW/2);
+      svg.append(S('rect',{class:'band',x:x1,y:m.t,width:Math.max(0,x2-x1),height:ih}),S('text',{class:'band-label',x:x1+6,y:m.t+12},opt.bandLabel||''))}
+    const g=S('g',{class:'grid'}),ax=S('g',{class:'axis'});
+    for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,yy=Y(v);g.append(S('line',{x1:m.l,x2:W-m.r,y1:yy,y2:yy}));ax.append(S('text',{x:m.l-8,y:yy+4,'text-anchor':'end'},opt.yFmt?opt.yFmt(v):v.toFixed(1)))}
+    if(opt.zero)g.append(S('line',{class:'zero',x1:m.l,x2:W-m.r,y1:Y(0),y2:Y(0)}));
+    const step=Math.max(1,Math.ceil(n/Math.max(2,Math.floor(iw/52))));
+    for(let i=0;i<n;i+=step)ax.append(S('text',{x:X(i),y:H-8,'text-anchor':'middle'},opt.x[i]));
+    svg.append(g,ax);
+    ser.forEach((s,si)=>{
+      let d='',pen=false;
+      s.values.forEach((v,i)=>{if(v==null||!isFinite(v)){pen=false;return}d+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1);pen=true});
+      if(!d)return;
+      const animDraw=anim&&!s.dash&&!reduced();
+      const p=S('path',{d,class:'line'+(animDraw?' draw':anim?' fade':'')+(opt.highlight&&opt.highlight!==s.key?' dim':''),stroke:s.color,'stroke-width':s.width||2,'stroke-dasharray':s.dash||null,pathLength:animDraw?1:null});
+      if(animDraw||anim)p.style.animationDelay=Math.min(si*35,500)+'ms';
+      svg.append(p);
+    });
+    const cur=S('line',{class:'cursor',y1:m.t,y2:m.t+ih,x1:-10,x2:-10,visibility:'hidden'});
+    const dots=S('g');svg.append(cur,dots);
+    const tip=h('div',{class:'chart-tip',hidden:true});
+    function setIdx(i){
+      idx=i;dots.textContent='';
+      if(i<0){cur.setAttribute('visibility','hidden');tip.hidden=true;return}
+      const x=X(i);cur.setAttribute('x1',x);cur.setAttribute('x2',x);cur.setAttribute('visibility','visible');
+      const rows=ser.map(s=>({s,v:s.values[i]})).filter(o=>o.v!=null&&isFinite(o.v));
+      rows.forEach(o=>dots.append(S('circle',{class:'dot',cx:x,cy:Y(o.v),r:4,fill:o.s.color})));
+      if(opt.tipSort)rows.sort((a,b)=>opt.tipSort==='asc'?a.v-b.v:b.v-a.v);
+      tip.textContent='';
+      tip.append(h('div',{class:'tt-title'},opt.xTitle?opt.xTitle(i):opt.x[i]));
+      rows.slice(0,10).forEach(o=>tip.append(h('div',{class:'tt-row'},h('span',{class:'tt-name'},h('i',{style:'background:'+o.s.color}),o.s.name),h('b',null,(opt.tipFmt||opt.yFmt||(v=>v.toFixed(2)))(o.v)))));
+      if(rows.length>10)tip.append(h('div',{class:'tt-row'},'+'+(rows.length-10)+' daha'));
+      if(!rows.length)tip.append(h('div',{class:'tt-row'},'Veri yok'));
+      const ex=opt.tipExtra&&opt.tipExtra(i);if(ex)tip.append(h('div',{class:'tt-extra'},ex));
+      tip.hidden=false;
+      const tw=tip.offsetWidth;tip.style.left=(x+14+tw>W?x-14-tw:x+14)+'px';tip.style.top=m.t+'px';
+    }
+    svg.addEventListener('pointermove',e=>{const b=svg.getBoundingClientRect();const i=Math.round((e.clientX-b.left-m.l)/(stepW||1));setIdx(clamp(i,0,n-1))});
+    svg.addEventListener('pointerleave',()=>setIdx(-1));
+    host._setIdx=setIdx;host.append(svg,tip);
+    if(idx>=0)setIdx(Math.min(idx,n-1));
+  }
+  host.onkeydown=e=>{
+    if(!host._setIdx)return;
+    if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();const n=opt.x.length;host._setIdx(clamp(idx<0?0:idx+(e.key==='ArrowRight'?1:-1),0,n-1))}
+    else if(e.key==='Home'){e.preventDefault();host._setIdx(0)}
+    else if(e.key==='End'){e.preventDefault();host._setIdx(opt.x.length-1)}
+    else if(e.key==='Escape'){host._setIdx(-1)}
+  };
+  host.onblur=()=>host._setIdx&&host._setIdx(-1);
+  host._redraw=draw;draw(true);host._w=Math.round(host.clientWidth);RO.observe(host);
+  return{redraw:o=>{Object.assign(opt,o||{});draw(true)}};
+}
+function legend(items){return h('div',{class:'chart-legend','aria-hidden':'true'},items.map(it=>h('span',null,h('i',{class:it.dash?'dashed':'',style:'--c:'+it.color}),it.name)))}
+
+function barList(rows,{fmt=v=>v,min=0,max,label}={}){
+  const mx=max!=null?max:Math.max(...rows.map(r=>r.value));
+  const wrap=h('div',{class:'hbars',role:'list','aria-label':label||null});
+  rows.forEach(r=>{
+    const pct=clamp((r.value-min)/((mx-min)||1)*100,2,100);
+    const fill=h('div',{class:'hbar-fill'+(r.dash?' is-dashed':''),style:'--bar:'+(r.color||'var(--c-accent)')});
+    wrap.append(h('div',{class:'hbar',role:'listitem','data-tip':r.tip||null},
+      h('span',{class:'hbar-label'},r.label,r.sub?h('small',null,r.sub):null),
+      h('div',{class:'hbar-track','aria-hidden':'true'},fill),
+      h('span',{class:'hbar-val'},fmt(r.value))));
+    if(reduced())fill.style.width=pct+'%';else requestAnimationFrame(()=>requestAnimationFrame(()=>{fill.style.width=pct+'%'}));
+  });
+  return wrap;
+}
+
+function stintStrip(rows,L){
+  const grid=h('div',{class:'stint-grid'});
+  const ticks=[1,Math.round(L*.25),Math.round(L*.5),Math.round(L*.75),L];
+  grid.append(h('div',{class:'stint-row','aria-hidden':'true'},h('span',{class:'field-label'},'Tur'),h('div',{class:'stint-scale'},ticks.map(t=>h('span',{style:`left:${((t-1)/(L-1)*100).toFixed(2)}%`},t)))));
+  rows.forEach((r,ri)=>{
+    const desc=r.stints.map(s=>`${CNAME[s.c]} ${s.from}–${s.to}`).join(', ')+(r.dnfLap?`; ${r.dnfLap}. turda DNF`:'');
+    const track=h('div',{class:'stint-track',role:'img','aria-label':`${r.label}: ${desc}`});
+    r.stints.forEach(s=>{const w=(s.to-s.from+1)/L*100;
+      track.append(h('div',{class:'stint-bar','data-c':s.c,style:`width:${w.toFixed(2)}%;animation-delay:${Math.min(ri*28,600)}ms`,'data-tip':`${r.label} · ${CNAME[s.c]}\nTur ${s.from}–${s.to} · ${s.to-s.from+1} tur`},w>3.5?s.c:''))});
+    if(r.dnfLap&&r.dnfLap<L)track.append(h('div',{class:'stint-dnf',style:`width:${((L-r.dnfLap)/L*100).toFixed(2)}%`,'data-tip':`${r.label} · ${r.dnfLap}. turda yarış dışı`},'DNF'));
+    grid.append(h('div',{class:'stint-row'},h('span',{class:'stint-label'},h('span',{class:'team-dot',style:'--team:'+r.color}),r.label),track));
+  });
+  const lg=h('div',{class:'tyre-legend'},['S','M','H'].map(c=>h('span',null,h('span',{class:'tyre-chip',style:`background:var(--tyre-${c.toLowerCase()})`},c),CNAME[c])),h('span',null,h('span',{class:'stint-dnf',style:'width:22px;height:14px;border-radius:2px'}),'Yarış dışı'));
+  return h('div',null,h('div',{class:'stint-wrap',tabindex:'0','aria-label':'Lastik stint şeridi, yatay kaydırılabilir'},grid),lg);
+}
+
+function gauge(value,color,min=280,max=360,who){
+  const R=80,C=Math.PI*R,frac=clamp((value-min)/(max-min),0,1);
+  const svg=S('svg',{viewBox:'0 0 200 118','aria-hidden':'true'});
+  svg.append(S('path',{class:'g-track',d:'M20 100 A80 80 0 0 1 180 100'}));
+  const val=S('path',{class:'g-val',d:'M20 100 A80 80 0 0 1 180 100',stroke:color,'stroke-dasharray':C,'stroke-dashoffset':C});
+  svg.append(val);
+  for(let k=0;k<=8;k++){const a=Math.PI*(1-k/8),x1=100+Math.cos(a)*92,y1=100-Math.sin(a)*92,x2=100+Math.cos(a)*98,y2=100-Math.sin(a)*98;svg.append(S('line',{x1,y1,x2,y2,stroke:'#3b414b','stroke-width':1.5}))}
+  const go=()=>val.setAttribute('stroke-dashoffset',C*(1-frac));
+  if(reduced())go();else requestAnimationFrame(()=>requestAnimationFrame(go));
+  return h('div',{class:'gauge',role:'img','aria-label':`${who}: ${value.toFixed(1)} km/s`},svg,
+    h('div',{class:'gauge-num'},h('span',{'data-count':value,'data-dec':1},'0'),h('small',null,'km/s')),
+    h('div',{class:'gauge-who',style:'color:'+color},who));
+}
+
+function heatColor(pos){const t=1-(pos-1)/19;return mix('#c8f04a','#121418',.12+t*.88)}
+
+/* =========================================================
+   Uygulama durumu & yönlendirme
+   ========================================================= */
+let YEAR=2026;
+const ROUTES={'ana-sayfa':'home','pilotlar':'drivers','pistler':'tracks','puan-durumu':'standings','takimlar':'teams','yaris-analizi':'race'};
+const SLUG=Object.fromEntries(Object.entries(ROUTES).map(([k,v])=>[v,k]));
+const TITLES={home:'Ana Sayfa',drivers:'Pilotlar',tracks:'Pistler',standings:'Puan Durumu',teams:'Takımlar',race:'Yarış Analizi'};
+const V={};
+let currentView=null;
+const silentHash = path => history.replaceState(null,'','#/'+path);
+
+function viewHead(id,eyebrow,title,desc,right){
+  return h('div',{class:'view-head'},h('div',null,h('p',{class:'eyebrow'},eyebrow),h('h1',{class:'view-title',id,tabindex:'-1'},title),desc?h('p',{class:'view-desc'},desc):null),right||null);
+}
+
+/* ---------------- 1 · ANA SAYFA ---------------- */
+V.home={
+  timers:[],
+  mount(root){
+    this.seasonSeg=segmented({label:'Sezon seç',value:YEAR,items:YEARS.map(y=>({value:y,label:String(y)})),onChange:y=>setYear(y)});
+    root.append(
+      h('div',{class:'hero',id:'hero'},
+        svgFrom(`<svg class="hero-lines" viewBox="0 0 1200 420" preserveAspectRatio="none" aria-hidden="true">
+          <path class="sl-grid" d="M0 120 H1200 M0 240 H1200 M0 360 H1200"/>
+          <path class="sl" d="M-40 330 C260 320 520 150 1240 96"/>
+          <path class="sl sl-2" d="M-40 370 C300 356 600 200 1240 160"/>
+          <path class="sl sl-3" d="M-40 400 C360 386 680 260 1240 236"/></svg>`),
+        h('div',{class:'hero-inner'},
+          h('div',{class:'start-lights',role:'img','aria-label':'Start ışıkları'},[0,1,2,3,4].map(i=>h('div',{class:'light-col','data-i':i},h('span',{class:'lamp'}),h('span',{class:'lamp'})))),
+          h('p',{class:'eyebrow hero-reveal'},h('span',{class:'live-dot','aria-hidden':'true'}),'Pit duvarı · Telemetri · Tahmin'),
+          h('h1',{class:'hero-title',id:'home-h',tabindex:'-1','aria-label':'PITWALL'},'PIT',h('span',null,'WALL')),
+          h('p',{class:'hero-sub hero-reveal'},'Tur ve sektör süreleri, hız tuzağı, lastik stratejisi ve pit stop verisini istatistik ve makine öğrenmesi tahminleriyle tek ekranda okuyun.'),
+          h('div',{class:'hero-controls hero-reveal'},this.seasonSeg,
+            h('a',{class:'btn btn-primary',href:'#/yaris-analizi'},'Yarış analizine git →'),
+            h('button',{type:'button',class:'btn btn-ghost',onclick:()=>this.intro()},'Işıkları yeniden yak')),
+          this.heroStats=h('dl',{class:'hero-stats hero-reveal'}))),
+      h('div',{class:'dash'},
+        panel('home-feat',{title:'Öne çıkan pilotlar',sub:'Şampiyona ilk 3',cls:'lg-12',empty:'Bu sezon için pilot verisi yok',render:b=>this.feat(b)}),
+        panel('home-last',{title:'Son yarış özeti',sub:'Podyum · en hızlı tur',cls:'md-6 lg-7',needs:()=>({y:YEAR,round:lastRound(YEAR)}),empty:'Bu yarış için veri yok',render:b=>this.last(b)}),
+        panel('home-next',{title:'Sonraki yarış tahmini',sub:'Kazanma olasılığı',cls:'md-6 lg-5',empty:'Tahmin için yeterli veri yok',render:b=>this.next(b),tools:h('span',{class:'badge-predict'},'TAHMİN')}),
+        panel('home-teams',{title:'Takım renk şeridi',sub:'Takım kodlaması · sezon puanı',cls:'lg-12',empty:'Takım verisi yok',render:b=>this.teams(b)})
+      ));
+    this.intro();
+  },
+  intro(){
+    const hero=document.getElementById('hero');if(!hero)return;
+    this.timers.forEach(clearTimeout);this.timers=[];
+    const cols=[...hero.querySelectorAll('.light-col')];
+    cols.forEach(c=>c.classList.remove('is-lit'));hero.classList.remove('is-go');
+    if(reduced()){hero.classList.remove('is-intro');return}
+    hero.classList.add('is-intro');
+    cols.forEach((c,i)=>this.timers.push(setTimeout(()=>c.classList.add('is-lit'),250+i*320)));
+    this.timers.push(setTimeout(()=>{cols.forEach(c=>c.classList.remove('is-lit'));hero.classList.add('is-go')},250+5*320+450));
+    this.timers.push(setTimeout(()=>{hero.classList.remove('is-intro')},250+5*320+450+1000));
+  },
+  update(){
+    this.seasonSeg.set(YEAR);
+    const races=completedCount(YEAR),laps=sum(getSeason(YEAR).races.filter(r=>!r.off).map(r=>sum(r.results.map(x=>x.dnf?(x.dnfLap||0):r.track.laps))));
+    this.heroStats.textContent='';
+    this.heroStats.append(stat('Yarış · '+YEAR,races),stat('Analiz edilen tur',laps),stat('Pilot',DRIVERS.length),stat('Model MAE (poz.)',seasonMAE(YEAR),2));
+    countUp(this.heroStats);
+    renderPanels(['home-feat','home-last','home-next','home-teams']);
+  },
+  feat(body){
+    const st=standings(YEAR,'driver').slice(0,3);
+    body.append(h('div',{class:'feature-grid'},st.map((s,i)=>{
+      const d=drvByCode(s.id),t=teamById(d.team),ds=driverStats(YEAR,d.code);
+      return h('a',{class:'feature-card',href:'#/pilotlar/'+d.code,style:'--team:'+t.color,'aria-label':`${i+1}. ${d.name}, ${t.name}, ${ds.pts} puan. Profili aç`},
+        h('div',{class:'fc-top'},h('span',{class:'fc-pos'},'P'+(i+1)),h('span',{class:'fc-num num'},d.num)),
+        h('div',null,h('span',{class:'fc-code'},d.code),h('span',{class:'fc-name'},d.name)),
+        h('div',{class:'fc-team'},monogram(t,'sm'),h('span',null,t.name),h('span',{class:'cc'},d.cc)),
+        sparkline(cumulative(YEAR,'driver',d.code),t.color),
+        h('dl',{class:'fc-stats'},stat('Puan',ds.pts),stat('Galibiyet',ds.wins),stat('Podyum',ds.pods)),
+        h('span',{class:'fc-cta','aria-hidden':'true'},'Profili aç →'));
+    })));
+  },
+  last(body){
+    const rd=lastRound(YEAR),det=getDetail(YEAR,rd);if(!det)return 'empty';
+    const t=det.t;
+    body.append(h('div',{class:'last-race'},
+      h('div',{class:'lr-map'},trackSVG(t.id,{animate:true,label:t.circuit+' pist şeması'})),
+      h('div',null,
+        h('p',{class:'eyebrow'},`R${String(rd).padStart(2,'0')} · ${fmtDate(det.rc.date)}`),
+        h('h4',{class:'lr-title'},t.gp+' GP'),
+        h('p',{class:'lr-meta'},`${t.circuit} · ${t.laps} tur · ${kmTxt(t)}`),
+        h('ol',{class:'podium','aria-label':'Podyum'},det.rows.slice(0,3).map((x,i)=>{const d=drvByCode(x.code),tm=teamById(x.team);
+          return h('li',null,h('span',{class:'pos pos-'+(i+1)},'P'+(i+1)),h('span',{class:'cell-driver',style:'--team:'+tm.color},h('span',{class:'stripe'}),h('b',null,d.code),h('span',null,d.name)),h('span',{class:'gap'},x.gapTxt))})),
+        h('div',{class:'lr-foot'},
+          h('span',null,'En hızlı tur: ',h('b',{class:'num'},(det.fastest.code||DASH)+' · '+fmtLap(det.fastest.best))),
+          h('a',{class:'btn btn-sm',href:'#/yaris-analizi/'+rd},'Analizi aç →')))));
+  },
+  next(body){
+    const st=standings(YEAR,'driver');
+    if(!st.length||!st[0].pts)return 'empty';
+    const top=st[0].pts;
+    const sc=st.map(x=>({id:x.id,v:Math.exp((x.pts-top)/70)}));const tot=sum(sc.map(o=>o.v));
+    sc.forEach(o=>o.p=o.v/tot);sc.sort((a,b)=>b.p-a.p);
+    const nx=getSeason(YEAR).races.find(r=>r.pending);
+    body.append(h('p',{class:'eyebrow'},nx?`${YEAR} · R${String(nx.round).padStart(2,'0')} · ${nx.track.gp} GP`:`${YEAR+1} sezonu · ilk yarış`),
+      h('p',{class:'lr-meta',style:'margin-bottom:14px'},'Dayanak: sezon puanı (ML modeli değil)'),
+      h('ol',{class:'predict-list','aria-label':'Tahmini kazanan sıralaması'},sc.slice(0,3).map((o,i)=>{const d=drvByCode(o.id),t=teamById(d.team);const bar=h('i',{style:'background:'+t.color});
+        (reduced()?(f=>f()):(f=>requestAnimationFrame(()=>requestAnimationFrame(f))))(()=>{bar.style.width=(o.p*100/sc[0].p*.9).toFixed(1)+'%'});
+        return h('li',{class:'predict-row'},h('span',{class:'pos'},'T'+(i+1)),h('span',{class:'cell-driver',style:'--team:'+t.color},h('span',{class:'stripe'}),h('b',null,d.code),h('span',null,t.name)),h('b',{class:'num'},'%'+fmtNum(o.p*100,1)),h('span',{class:'predict-bar','aria-hidden':'true'},bar))})),
+      h('p',{class:'note'},'Şampiyona puanlarından türetilen basit bir olasılık tahminidir; kesin sonuç değildir.'));
+  },
+  teams(body){
+    const st=standings(YEAR,'team');
+    body.append(h('div',{class:'team-gallery'},TEAMS.map(t=>{const s=st.find(x=>x.id===t.id);
+      return h('a',{class:'team-swatch',href:'#/takimlar',style:'--team:'+t.color,'aria-label':`${t.name}, ${s.pos}. sırada, ${s.pts} puan`},
+        monogram(t),h('span',{class:'ts-name'},t.name),h('span',{class:'ts-pts'},h('span',{'data-count':s.pts},'0'),h('small',null,'PUAN')))})));
+  }
+};
+
+/* ---------------- 2 · PİLOTLAR ---------------- */
+V.drivers={
+  S:{q:'',team:'ALL',sort:'pts',sel:null},
+  mount(root){
+    const S_=this.S;
+    root.append(viewHead('drivers-h','Sezon kadrosu','Pilotlar','Kartı seçerek profil, sezon istatistikleri ve pist bazlı performans ısı haritasını açın.'),
+      h('div',{class:'drivers-layout'},
+        h('div',null,
+          h('div',{class:'filter-bar',role:'search','aria-label':'Pilot filtresi'},
+            h('div',{class:'field'},h('label',{class:'field-label',for:'drv-q'},'Ara'),h('input',{id:'drv-q',class:'input',type:'search',placeholder:'İsim, kod, numara veya ülke…',oninput:e=>{S_.q=e.target.value;renderPanel('drv-grid')}})),
+            selectField('drv-team','Takım',[],'ALL',v=>{S_.team=v;renderPanel('drv-grid')}),
+            selectField('drv-sort','Sırala',[{v:'pts',l:'Puan'},{v:'num',l:'Numara'},{v:'name',l:'İsim'}],'pts',v=>{S_.sort=v;renderPanel('drv-grid')})),
+          panel('drv-grid',{title:'Pilot ızgarası',sub:'Filtrelenebilir',empty:'Filtreye uyan pilot yok',render:b=>this.grid(b)})),
+        panel('drv-profile',{title:'Pilot profili',sub:'Sezon istatistikleri',cls:'driver-profile',empty:'Bu pilot için sezon verisi yok',render:b=>this.profile(b)})));
+  },
+  update(param){
+    if(this._y!==YEAR){this._y=YEAR;this.S.team='ALL';const sel=document.getElementById('drv-team');sel.textContent='';
+      [{v:'ALL',l:'Tüm takımlar'},...TEAMS.map(t=>({v:t.id,l:t.name}))].forEach(o=>sel.append(h('option',{value:o.v},o.l)))}
+    const has=c=>DRIVERS.some(d=>d.code===c);
+    this.S.sel=param&&has(param.toUpperCase())?param.toUpperCase():has(this.S.sel)?this.S.sel:(standings(YEAR,'driver')[0]||{}).id;
+    renderPanels(['drv-grid','drv-profile']);
+  },
+  select(code){
+    this.S.sel=code;silentHash('pilotlar/'+code);
+    document.querySelectorAll('#view-drivers .driver-card').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.code===code)));
+    renderPanel('drv-profile');
+    if(innerWidth<1280){const p=PANELS['drv-profile'].el;p.scrollIntoView({behavior:reduced()?'auto':'smooth',block:'start'})}
+  },
+  grid(body){
+    const S_=this.S,q=S_.q.trim().toLocaleLowerCase('tr');
+    const st=standings(YEAR,'driver');
+    let list=DRIVERS.filter(d=>(S_.team==='ALL'||d.team===S_.team)&&(!q||(d.name+' '+d.code+' '+d.num+' '+d.cc+' '+teamById(d.team).name).toLocaleLowerCase('tr').includes(q)));
+    const pts=c=>st.find(s=>s.id===c).pts;
+    list.sort(S_.sort==='num'?(a,b)=>a.num-b.num:S_.sort==='name'?(a,b)=>a.name.localeCompare(b.name,'tr'):(a,b)=>pts(b.code)-pts(a.code));
+    if(!list.length)return 'empty';
+    body.append(h('p',{class:'result-count',role:'status'},list.length+' pilot listeleniyor'),
+      h('div',{class:'driver-grid'},list.map(d=>{const t=teamById(d.team);
+        return h('button',{type:'button',class:'driver-card','data-code':d.code,style:'--team:'+t.color,'aria-pressed':String(d.code===S_.sel),onclick:()=>this.select(d.code)},
+          h('span',{class:'dc-num num'},d.num),
+          h('span',{class:'dc-code'},d.code,h('span',{class:'cc'},d.cc)),
+          h('span',{class:'dc-pts'},h('b',null,pts(d.code)),h('small',null,'PUAN')),
+          h('span',{class:'dc-team'},h('span',{class:'team-dot'}),t.name),
+          h('span',{class:'dc-name',style:'grid-column:2'},d.name));
+      })));
+  },
+  profile(body){
+    const d=drvByCode(this.S.sel),t=teamById(d.team),ds=driverStats(YEAR,d.code);
+    const s=getSeason(YEAR),pos=standings(YEAR,'driver').find(x=>x.id===d.code).pos;
+    body.append(
+      h('div',{class:'profile-head',style:'--team:'+t.color},
+        h('div',{class:'ph-num','aria-hidden':'true'},d.num),
+        h('div',null,h('p',{class:'eyebrow'},`#${d.num} · ${d.cc} · Şampiyona P${pos} · ${YEAR}`),
+          h('h3',{class:'ph-name'},h('span',{class:'ph-code'},d.code),' ',d.name),
+          h('p',{class:'ph-team'},monogram(t,'sm'),t.name,' · ',t.car))),
+      h('dl',{class:'stat-grid'},stat('Start',ds.starts),stat('Galibiyet',ds.wins),stat('Podyum',ds.pods),stat('Puan',ds.pts),stat('Ort. bitiş',ds.avgFin,1),stat('Ort. sıralama',ds.avgGrid,1)),
+      h('h4',{class:'sub-h'},'Yarış yarış bitiş',h('small',null,'yüksek çubuk = iyi sonuç')),
+      h('div',{class:'form-strip',style:'--team:'+t.color,role:'img','aria-label':'Sezon boyunca yarış sonuçları'},s.races.map(rc=>{
+        const x=rc.off?null:rc.results.find(r=>r.code===d.code);
+        if(!x)return h('div',{class:'form-col is-off','data-tip':`R${rc.round} ${rc.track.gp}\n${rc.cancelled?'İptal':'Veri yok'}`},h('i',{style:'height:4%'}));
+        if(x.dnf)return h('div',{class:'form-col is-dnf','data-tip':`R${rc.round} ${rc.track.gp}\nDNF · ${x.dnfLap}. tur`},h('i'));
+        return h('div',{class:'form-col'+(x.pos===1?' is-win':''),'data-tip':`R${rc.round} ${rc.track.gp}\nP${x.pos} · grid ${x.grid} · ${x.points} puan`},h('i',{style:`height:${((21-x.pos)/20*100).toFixed(0)}%`}))})),
+      h('h4',{class:'sub-h'},'Pist bazlı performans',h('small',null,'ısı haritası · sıralama / yarış')),
+      this.heat(d,s));
+  },
+  heat(d,s){
+    const cell=(v,dnf,off,tip)=>{
+      if(off)return h('td',null,h('span',{class:'heat-cell is-off','data-tip':tip},'—'));
+      if(dnf)return h('td',null,h('span',{class:'heat-cell is-dnf','data-tip':tip},'DNF'));
+      const bg=heatColor(v);return h('td',null,h('span',{class:'heat-cell',style:`background:${bg};color:${inkFor(bg)}`,'data-tip':tip},v));
+    };
+    const X=rc=>rc.results.find(r=>r.code===d.code),none=rc=>cell(0,false,true,rc.track.gp+' · veri yok');
+    const rows=[['Sıralama',rc=>{const x=X(rc);return x&&x.grid!=null?cell(x.grid,false,false,`${rc.track.gp} · sıralama P${x.grid}`):none(rc)}],
+      ['Yarış',rc=>{const x=X(rc);return x?cell(x.pos,x.dnf||x.pos==null,false,`${rc.track.gp} · ${x.dnf?'DNF':'P'+x.pos}`):none(rc)}],
+      ['Puan',rc=>{const x=X(rc);return x?h('td',{class:'c num',style:'font-size:12px;color:'+(x.points?'var(--c-text)':'var(--c-text-3)')},x.points):none(rc)}]];
+    return h('div',null,
+      h('div',{class:'table-scroll',tabindex:'0',role:'region','aria-label':'Pist bazlı performans tablosu, yatay kaydırılabilir'},
+        h('table',{class:'data-table heat-table'},
+          h('caption',{class:'sr-only'},d.name+' pist bazlı sıralama ve yarış sonuçları'),
+          h('thead',null,h('tr',null,h('th',{scope:'col'},'Pist'),s.races.map(rc=>h('th',{scope:'col',title:rc.track.gp},rc.track.code)))),
+          h('tbody',null,rows.map(([lab,fn])=>h('tr',null,h('th',{scope:'row',style:'position:static;background:none;border:0'},lab),s.races.map(rc=>rc.off?cell(0,false,true,rc.track.gp+(rc.cancelled?' · iptal':' · veri yok')):fn(rc))))))),
+      h('div',{class:'heat-legend','aria-hidden':'true'},'P1',h('span',{class:'ramp'}),'P20',h('span',{class:'heat-cell is-dnf',style:'width:34px;height:16px'},'DNF')));
+  }
+};
+
+/* ---------------- 3 · PİSTLER ---------------- */
+const BLANK={grid:null,pos:null,dnf:false,laps:[],stints:[],best:NaN,sectors:[NaN,NaN,NaN],speed:NaN,pitStops:[]};
+const finTxt = r => r.dnf?'DNF':r.pos?'P'+r.pos:DASH;
+const FB_NOTE='Duruş süresi bulunmayan pit stoplarda pit şeridi süresi gösterilir.';
+const pitTip = (who,p) => `${who} · ${p.lap}. tur\n${p.fb?'Pit şeridi':'Duruş'} ${p.still.toFixed(2)}s`+(!p.fb&&p.lane!=null?` · pit yolu ${p.lane.toFixed(1)}s`:'');
+const TRK_NEEDS=()=>({y:YEAR,round:V.tracks.roundOf(V.tracks.S.track)});
+const RACE_NEEDS=()=>V.race.S.round?{y:YEAR,round:V.race.S.round}:null;
+V.tracks={
+  S:{track:null,mode:'driver',A:null,B:null,At:null,Bt:null,q:''},
+  mount(root){
+    const S_=this.S;
+    const opts=()=>S_.mode==='driver'
+      ?DRIVERS.map(d=>({value:d.code,label:`${d.code} · ${d.name}`,sub:teamById(d.team).short,color:teamById(d.team).color,keys:d.num+' '+teamById(d.team).name}))
+      :TEAMS.map(t=>({value:t.id,label:t.name,sub:t.short,color:t.color}));
+    this.cA=combo({label:'Seçim A',labelPrefix:'A',getOptions:opts,value:S_.A,onChange:v=>this.setAB('A',v)});
+    this.cB=combo({label:'Seçim B',labelPrefix:'B',getOptions:opts,value:S_.B,onChange:v=>this.setAB('B',v)});
+    this.modeSeg=segmented({label:'Karşılaştırma türü',value:'driver',items:[{value:'driver',label:'Pilot'},{value:'team',label:'Takım'}],onChange:m=>{S_.mode=m;this.syncCombos();this.renderCompare()}});
+    this.listEl=h('ul',{class:'track-list','aria-label':'Pistler'});
+    this.heroEl=h('div');
+    root.append(viewHead('tracks-h','Pist seçici · A vs B','Pistler','Bir pist seçin, iki pilotu veya iki takımı karşılaştırın: tur süresi, sektörler, hız tuzağı, lastik stintleri ve pit stoplar.'),
+      h('div',{class:'tracks-layout'},
+        h('aside',{class:'track-aside','aria-label':'Pist listesi'},
+          h('div',{class:'field'},h('label',{class:'field-label',for:'trk-q'},'Pist ara'),h('input',{id:'trk-q',class:'input',type:'search',placeholder:'GP, pist veya ülke…',oninput:e=>{S_.q=e.target.value;this.renderList()}})),
+          this.listEl),
+        h('div',{class:'track-main'},
+          panel('trk-hero',{needs:TRK_NEEDS,title:'Pist',sub:'Şema · temel bilgiler',empty:()=>'Bu pist için veri yok',render:b=>this.hero(b)}),
+          h('div',{class:'compare-controls'},h('div',{class:'field'},h('span',{class:'field-label',id:'mode-l'},'Mod'),this.modeSeg),this.cA,
+            h('button',{type:'button',class:'btn btn-icon btn-ghost','aria-label':'A ile B’yi değiştir',onclick:()=>this.swap()},'⇄'),this.cB),
+          h('div',{class:'dash'},
+            panel('trk-sum',{needs:TRK_NEEDS,title:'A vs B özet',sub:'Δ = A − B · negatif = A daha hızlı',empty:'Bu yarış için veri yok',render:b=>this.summary(b)}),
+            panel('trk-lap',{needs:TRK_NEEDS,title:'Tur süreleri',sub:'1. tur ve pit turları hariç',empty:'Bu yarış için veri yok',render:b=>this.laps(b)}),
+            panel('trk-sec',{needs:TRK_NEEDS,title:'Sektör süreleri',sub:'En iyi tur · S1 / S2 / S3',cls:'md-6',empty:'Bu yarış için veri yok',render:b=>this.sectors(b)}),
+            panel('trk-spd',{needs:TRK_NEEDS,title:'Hız tuzağı',sub:'En yüksek hız · km/s',cls:'md-6',empty:'Bu yarış için veri yok',render:b=>this.speed(b)}),
+            panel('trk-stint',{needs:TRK_NEEDS,title:'Lastik stint şeridi',sub:'Hamur · tur aralığı',empty:'Bu yarış için veri yok',render:b=>this.stints(b)}),
+            panel('trk-pit',{needs:TRK_NEEDS,title:'Pit stop süreleri',sub:'Duruş süresi (s)',empty:'Bu yarışta pit stop verisi yok',render:b=>this.pits(b)})))));
+  },
+  update(param){
+    const S_=this.S;
+    if(param&&trackById(param))S_.track=param;
+    if(!S_.track||!trackById(S_.track))S_.track=getSeason(YEAR).races[lastRound(YEAR)-1].track.id;
+    const top=standings(YEAR,'driver').map(o=>o.id),topT=standings(YEAR,'team').map(o=>o.id);
+    const fix=(a,b,list)=>{if(!list.includes(a))a=list.find(x=>x!==b);if(!list.includes(b)||b===a)b=list.find(x=>x!==a);return[a,b]};
+    [S_.A,S_.B]=fix(S_.A,S_.B,top);[S_.At,S_.Bt]=fix(S_.At,S_.Bt,topT);
+    this.renderList();this.syncCombos();
+    renderPanel('trk-hero');this.renderCompare();
+  },
+  roundOf(id){return getSeason(YEAR).races.findIndex(r=>r.track.id===id)+1},
+  renderList(){
+    const S_=this.S,q=S_.q.trim().toLocaleLowerCase('tr');this.listEl.textContent='';
+    const list=TRACKS.filter(t=>!q||(t.gp+' '+t.circuit+' '+t.cc+' '+t.id).toLocaleLowerCase('tr').includes(q));
+    if(!list.length){this.listEl.append(h('li',{class:'combo-none'},'Eşleşen pist yok'));return}
+    list.forEach(t=>{const rd=this.roundOf(t.id),cx=getSeason(YEAR).races[rd-1].cancelled;
+      this.listEl.append(h('li',null,h('button',{type:'button',class:'track-item','aria-pressed':String(t.id===S_.track),onclick:()=>this.selectTrack(t.id)},
+        trackSVG(t.id),h('span',null,h('b',null,t.gp),h('small',null,`R${String(rd).padStart(2,'0')} · ${t.circuit}${cx?' · İPTAL':''}`)))))});
+  },
+  selectTrack(id){
+    this.S.track=id;silentHash('pistler/'+id);
+    this.renderList();
+    renderPanel('trk-hero');this.renderCompare();
+  },
+  syncCombos(){const S_=this.S;this.modeSeg.set(S_.mode);this.cA.setValue(S_.mode==='driver'?S_.A:S_.At);this.cB.setValue(S_.mode==='driver'?S_.B:S_.Bt)},
+  setAB(which,v){
+    const S_=this.S,k=S_.mode==='driver'?which:which+'t',other=S_.mode==='driver'?(which==='A'?'B':'A'):(which==='A'?'Bt':'At');
+    if(S_[other]===v)S_[other]=S_[k];
+    S_[k]=v;this.syncCombos();this.renderCompare();
+  },
+  swap(){const S_=this.S;if(S_.mode==='driver')[S_.A,S_.B]=[S_.B,S_.A];else[S_.At,S_.Bt]=[S_.Bt,S_.At];this.syncCombos();this.renderCompare()},
+  renderCompare(){renderPanels(['trk-sum','trk-lap','trk-sec','trk-spd','trk-stint','trk-pit'])},
+  det(){return getDetail(YEAR,this.roundOf(this.S.track))},
+  ent(det,which){
+    const S_=this.S;
+    if(S_.mode==='driver'){
+      const code=which==='A'?S_.A:S_.B,d=drvByCode(code),r=det.rows.find(x=>x.code===code)||{...BLANK,code,team:d.team},t=teamById(r.team||d.team);
+      return{label:d.code,name:d.name,color:t.color,laps:r.laps.map((o,i)=>o&&!o.pit&&i>0?o.t:null),best:r.best,sectors:r.sectors,speed:r.speed,
+        stintRows:[{label:d.code,color:t.color,stints:r.stints,dnfLap:r.dnf?r.dnfLap:null}],pits:r.pitStops.map(p=>({...p,who:d.code})),finish:finTxt(r),grid:r.grid??DASH};
+    }
+    const id=which==='A'?S_.At:S_.Bt,t=teamById(id),rs=det.rows.filter(x=>x.team===id);
+    const laps=det.lapsRef.map((_,i)=>{const v=rs.map(r=>r.laps[i]).filter((o,_k)=>o&&!o.pit&&i>0).map(o=>o.t);return v.length?avg(v):null});
+    return{label:t.short,name:t.name,color:t.color,laps,best:Math.min(...rs.map(r=>r.best).filter(isFinite)),sectors:[0,1,2].map(k=>avg(rs.map(r=>r.sectors[k]).filter(isFinite))),speed:Math.max(...rs.map(r=>r.speed).filter(isFinite)),
+      stintRows:rs.map(r=>({label:r.code,color:t.color,stints:r.stints,dnfLap:r.dnf?r.dnfLap:null})),pits:rs.flatMap(r=>r.pitStops.map(p=>({...p,who:r.code}))),
+      finish:rs.map(finTxt).join(' / ')||DASH,grid:rs.map(r=>r.grid??DASH).join(' / ')||DASH};
+  },
+  pair(){const det=this.det();if(!det)return null;const A=this.ent(det,'A'),B=this.ent(det,'B');B.plotColor=B.color===A.color?'#eceef1':B.color;A.plotColor=A.color;return{det,A,B}},
+  hero(body){
+    const t=trackById(this.S.track),rd=this.roundOf(t.id),rc=getSeason(YEAR).races[rd-1],det=getDetail(YEAR,rd);
+    body.append(h('div',{class:'track-hero'},
+      h('div',{class:'th-map'},trackSVG(t.id,{animate:true,label:t.circuit+' pist şeması (sade, ölçeksiz)'})),
+      h('div',{class:'th-info'},
+        h('p',{class:'eyebrow'},`${YEAR} · R${String(rd).padStart(2,'0')} · ${fmtDate(rc.date)}${rc.cancelled?' · İPTAL':rc.pending?' · HENÜZ YAPILMADI':''}`),
+        h('h3',null,t.gp+' GP'),h('p',{style:'color:var(--c-text-2)'},t.circuit+' · '+t.cc),
+        h('dl',{class:'th-dl'},
+          h('div',null,h('dt',null,'Tur'),h('dd',null,t.laps)),
+          h('div',null,h('dt',null,'Uzunluk'),h('dd',null,kmTxt(t))),
+          h('div',null,h('dt',null,'En hızlı tur'),h('dd',null,det?fmtLap(det.fastest.best):'—')),
+          h('div',null,h('dt',null,'Kazanan'),h('dd',null,rc.off?'—':rc.results[0].code))))));
+  },
+  summary(body){
+    const p=this.pair();if(!p)return 'empty';const{A,B}=p;
+    const card=(e,tag)=>h('div',{class:'compare-panel compare-'+tag.toLowerCase(),style:'--team:'+e.color},
+      h('div',{class:'cp-id'},h('span',{class:'ab-tag'},tag),h('b',null,e.label),h('span',null,e.name)),
+      h('dl',{class:'cp-dl'},h('div',null,h('dt',null,'Bitiş'),h('dd',null,e.finish)),h('div',null,h('dt',null,'Grid'),h('dd',null,e.grid)),
+        h('div',null,h('dt',null,'En iyi tur'),h('dd',null,fmtLap(e.best))),h('div',null,h('dt',null,'Hız tuzağı'),h('dd',null,fmtNum(e.speed,1)+' km/s'))));
+    const aAvg=avg(A.laps.filter(v=>v!=null)),bAvg=avg(B.laps.filter(v=>v!=null));
+    const aPit=avg(A.pits.map(x=>x.still)),bPit=avg(B.pits.map(x=>x.still));
+    const row=(l,d,lowerBetter=true,dec=3,u='s')=>h('div',{class:'vs-row'},h('span',null,l),isFinite(d)?h('span',{class:deltaClass(d,lowerBetter)},fmtSigned(d,dec,u)):h('span',{class:'delta delta-flat'},'—'));
+    body.append(h('div',{class:'compare-head'},card(A,'A'),
+      h('div',{class:'compare-vs','aria-label':'Fark değerleri, A eksi B'},h('div',{class:'vs-head'},'Δ A − B'),
+        row('En iyi tur',A.best-B.best),row('Ort. tur',aAvg-bAvg),row('Hız tuzağı',A.speed-B.speed,false,1,' km/s'),row('Ort. pit',aPit-bPit)),
+      card(B,'B')));
+  },
+  laps(body){
+    const p=this.pair();if(!p)return 'empty';const{det,A,B}=p;
+    const host=h('div');body.append(host,legend([{name:'A · '+A.label,color:A.plotColor},{name:'B · '+B.label,color:B.plotColor,dash:true}]));
+    lineChart(host,{aria:`${A.label} ve ${B.label} tur süresi grafiği`,height:280,x:det.lapsRef.map((_,i)=>String(i+1)),xTitle:i=>'Tur '+(i+1),
+      series:[{key:'A',name:A.label,color:A.plotColor,values:A.laps,width:2.2},{key:'B',name:B.label,color:B.plotColor,values:B.laps,dash:'6 4',width:2.2}],
+      yFmt:fmtLapShort,tipFmt:fmtLap,tipExtra:i=>{const a=A.laps[i],b=B.laps[i];return a!=null&&b!=null?'Δ A−B '+fmtSigned(a-b):null}});
+  },
+  sectors(body){
+    const p=this.pair();if(!p)return 'empty';const{A,B}=p;
+    ['S1','S2','S3'].forEach((s,k)=>{
+      const a=A.sectors[k],b=B.sectors[k],mn=Math.min(a,b)*.985,mx=Math.max(a,b)*1.002,d=a-b;
+      body.append(h('div',{class:'sector-group'},
+        h('div',{class:'sector-head'},h('span',null,s),h('span',{class:deltaClass(d)},fmtSigned(d))),
+        barList([{label:A.label,sub:'A',value:a,color:A.plotColor,tip:`${s} · ${A.label}: ${a.toFixed(3)}s`},{label:B.label,sub:'B',value:b,color:B.plotColor,dash:true,tip:`${s} · ${B.label}: ${b.toFixed(3)}s`}],{fmt:v=>v.toFixed(3)+'s',min:mn,max:mx,label:s+' sektör süreleri'})));
+    });
+    body.append(h('p',{class:'note'},'Çubuk ölçeği farkı vurgulamak için daraltılmıştır.'));
+  },
+  speed(body){
+    const p=this.pair();if(!p)return 'empty';const{A,B}=p;const d=A.speed-B.speed;
+    body.append(h('div',{class:'gauges'},gauge(A.speed,A.plotColor,p.det.vmin,p.det.vmax,'A · '+A.label),gauge(B.speed,B.plotColor,p.det.vmin,p.det.vmax,'B · '+B.label)),
+      h('p',{class:'note',style:'text-align:center'},'Fark: ',h('span',{class:deltaClass(d,false)},fmtSigned(d,1,' km/s'))));
+  },
+  stints(body){
+    const p=this.pair();if(!p)return 'empty';const{det,A,B}=p;
+    body.append(stintStrip([...A.stintRows.map(r=>({...r,label:'A·'+r.label,color:A.plotColor})),...B.stintRows.map(r=>({...r,label:'B·'+r.label,color:B.plotColor}))],det.t.laps));
+  },
+  pits(body){
+    const p=this.pair();if(!p)return 'empty';const{A,B}=p;
+    const rows=[...A.pits.map(x=>({...x,e:A,tag:'A'})),...B.pits.map(x=>({...x,e:B,tag:'B'}))];
+    if(!rows.length)return 'empty';
+    const aPit=avg(A.pits.map(x=>x.still)),bPit=avg(B.pits.map(x=>x.still));
+    body.append(h('dl',{class:'kpis',style:'margin:0 0 16px'},
+        h('div',{class:'kpi'},h('dt',null,'A · ort. duruş'),h('dd',null,isFinite(aPit)?aPit.toFixed(2)+'s':'—')),
+        h('div',{class:'kpi'},h('dt',null,'B · ort. duruş'),h('dd',null,isFinite(bPit)?bPit.toFixed(2)+'s':'—')),
+        h('div',{class:'kpi'},h('dt',null,'Δ A − B'),h('dd',{class:isFinite(aPit-bPit)?deltaClass(aPit-bPit):''},isFinite(aPit-bPit)?fmtSigned(aPit-bPit,2):'—')),
+        h('div',{class:'kpi'},h('dt',null,'Toplam pit'),h('dd',null,A.pits.length+' / '+B.pits.length))),
+      barList(rows.sort((a,b)=>a.lap-b.lap).map(x=>({label:x.tag+'·'+x.who,sub:'T'+x.lap,value:x.still,color:x.e.plotColor,dash:x.tag==='B',tip:pitTip(x.who,x)})),{fmt:v=>v.toFixed(2)+'s',min:0,max:Math.max(5,...rows.map(r=>r.still)),label:'Pit stop duruş süreleri'}),
+      p.det.anyFallback?h('p',{class:'note'},FB_NOTE):null);
+  }
+};
+
+/* ---------------- 4 · PUAN DURUMU ---------------- */
+V.standings={
+  S:{kind:'driver',period:0},
+  mount(root){
+    const S_=this.S;
+    this.tabs=segmented({role:'tab',label:'Puan tablosu türü',value:'driver',items:[{value:'driver',label:'Pilotlar',id:'tab-drv',controls:'stand-panel'},{value:'team',label:'Takımlar',id:'tab-team',controls:'stand-panel'}],
+      onChange:k=>{S_.kind=k;this.tabpanel.setAttribute('aria-labelledby',k==='driver'?'tab-drv':'tab-team');this.renderAll()}});
+    this.periodWrap=h('div',{style:'display:flex;flex-wrap:wrap;gap:10px;align-items:center'},h('span',{class:'field-label'},'Dönem'));
+    this.tabpanel=h('div',{class:'dash',id:'stand-panel',role:'tabpanel','aria-labelledby':'tab-drv'},
+      panel('st-table',{title:'Puan tablosu',sub:'Dönem sonu itibarıyla',cls:'lg-6',empty:'Bu dönem için puan verisi yok',render:b=>this.table(b)}),
+      h('div',{class:'lg-6',style:'display:grid;gap:16px;align-content:start;min-width:0'},
+        panel('st-cum',{title:'Kümülatif puan',sub:'İlk 6 · seçili dönem vurgulu',empty:'Bu dönem için veri yok',render:b=>this.cum(b)}),
+        panel('st-per',{title:'Dönem puanları',sub:'Seçili dönemde kazanılan puan',empty:'Bu dönem için veri yok',render:b=>this.per(b)})));
+    root.append(viewHead('standings-h','Şampiyona','Puan Durumu','Tamamlanan yarışlar dört döneme (D1–D4) ayrılır. Tablo, seçilen dönemin sonundaki durumu gösterir.'),
+      h('div',{class:'standings-controls'},this.tabs,this.periodWrap),
+      this.tabpanel);
+  },
+  update(){
+    if(this._y!==YEAR){
+      this._y=YEAR;const S_=this.S,ps=getSeason(YEAR).periods;S_.period=ps.length;
+      const old=this.periodWrap.querySelector('.seg');if(old)old.remove();
+      this.periodSeg=segmented({label:'Sezon dönemi',value:S_.period,items:ps.map((r,i)=>({value:i+1,label:'D'+(i+1),small:`R${r[0]}–${r[r.length-1]}`})),onChange:p=>{S_.period=p;this.renderAll()}});
+      this.periodWrap.append(this.periodSeg);
+    }
+    this.renderAll();
+  },
+  renderAll(){renderPanels(['st-table','st-cum','st-per'])},
+  table(body){
+    const S_=this.S,ps=getSeason(YEAR).periods[S_.period-1],isD=S_.kind==='driver';
+    if(!ps)return 'empty';const upto=ps[ps.length-1];
+    if(!completedCount(YEAR,upto))return 'empty';
+    const st=standings(YEAR,S_.kind,upto);
+    const chg=o=>{const d=o.prevPos-o.pos;return d>0?h('span',{class:'chg chg-up','aria-label':d+' sıra yükseldi'},'▲'+d):d<0?h('span',{class:'chg chg-down','aria-label':-d+' sıra düştü'},'▼'+(-d)):h('span',{class:'chg chg-same','aria-label':'değişmedi'},'—')};
+    body.append(h('div',{class:'table-scroll',tabindex:'0',role:'region','aria-label':'Puan tablosu'},
+      h('table',{class:'data-table'},
+        h('caption',{class:'sr-only'},`${YEAR} ${isD?'pilotlar':'takımlar'} puan durumu, D${S_.period} sonu`),
+        h('thead',null,h('tr',null,h('th',{scope:'col'},'Poz'),h('th',{scope:'col'},'Δ'),h('th',{scope:'col'},isD?'Pilot':'Takım'),h('th',{scope:'col'},isD?'Takım':'Pilotlar'),h('th',{scope:'col',class:'r'},'Gal.'),h('th',{scope:'col',class:'r'},'Pod.'),h('th',{scope:'col',class:'r'},'Puan'))),
+        h('tbody',null,st.map(o=>{
+          if(isD){const d=drvByCode(o.id),t=teamById(d.team);
+            return h('tr',null,h('td',null,h('span',{class:'pos pos-'+o.pos},o.pos)),h('td',null,chg(o)),
+              h('td',null,h('a',{href:'#/pilotlar/'+d.code,class:'cell-driver',style:'--team:'+t.color+';text-decoration:none'},h('span',{class:'stripe'}),h('b',null,d.code),h('span',null,d.name))),
+              h('td',{style:'color:var(--c-text-2)'},t.name),h('td',{class:'r num'},o.wins),h('td',{class:'r num'},o.pods),h('td',{class:'r num'},h('b',null,o.pts)))}
+          const t=teamById(o.id);
+          return h('tr',null,h('td',null,h('span',{class:'pos pos-'+o.pos},o.pos)),h('td',null,chg(o)),
+            h('td',null,h('span',{class:'cell-driver',style:'--team:'+t.color},h('span',{class:'stripe'}),h('b',null,t.short),h('span',null,t.name))),
+            h('td',{style:'color:var(--c-text-2)'},teamDrivers(t.id).map(d=>d.code).join(' · ')),h('td',{class:'r num'},o.wins),h('td',{class:'r num'},o.pods),h('td',{class:'r num'},h('b',null,o.pts)))})))));
+  },
+  cum(body){
+    const S_=this.S,isD=S_.kind==='driver',p=S_.period,ps=getSeason(YEAR).periods[p-1],sn=getSeason(YEAR);
+    if(!ps)return 'empty';
+    const top=standings(YEAR,S_.kind,ps[ps.length-1]).slice(0,6);
+    const seen={};
+    const series=top.map(o=>{const t=isD?teamById(drvByCode(o.id).team):teamById(o.id);const dash=isD&&seen[t.id]?'6 4':null;seen[t.id]=1;
+      return{key:o.id,name:isD?o.id:t.short,color:t.color,dash,values:cumulative(YEAR,S_.kind,o.id)}});
+    const host=h('div');body.append(host,legend(series.map(s=>({name:s.name,color:s.color,dash:!!s.dash}))));
+    lineChart(host,{aria:'Kümülatif puan grafiği',height:250,ml:46,x:sn.races.map(r=>r.track.code),xTitle:i=>`R${i+1} · ${sn.races[i].track.gp}`,series,yFmt:v=>Math.round(v),tipFmt:v=>v+' p',tipSort:'desc',yMin:0,band:[ps[0]-1,ps[ps.length-1]-1],bandLabel:'D'+p});
+  },
+  per(body){
+    const S_=this.S,isD=S_.kind==='driver',p=S_.period,s=getSeason(YEAR),ps=s.periods[p-1];
+    if(!ps)return 'empty';const races=s.races.filter(r=>ps.includes(r.round));if(!races.some(r=>!r.off))return 'empty';
+    const ids=isD?DRIVERS.map(d=>d.code):TEAMS.map(t=>t.id);
+    const rows=ids.map(id=>({id,v:sum(races.flatMap(rc=>rc.results.filter(x=>(isD?x.code:x.team)===id).map(x=>x.points)))})).sort((a,b)=>b.v-a.v).slice(0,10);
+    body.append(barList(rows.map(o=>{const t=isD?teamById(drvByCode(o.id).team):teamById(o.id);const lab=isD?o.id:t.short;return{label:lab,value:o.v,color:t.color,tip:`D${p} · ${lab}: ${o.v} puan`}}),{fmt:v=>v+' p',label:'Dönem puanları'}));
+  }
+};
+
+/* ---------------- 5 · TAKIMLAR ---------------- */
+V.teams={
+  mount(root){
+    root.append(viewHead('teams-h','Takım kadroları','Takımlar','Takım rengi, kod monogramı, araç silueti, pilot kadrosu, teknik ekip ve sezon puan özeti.'),
+      panel('teams-grid',{title:'Takım kartları',sub:'Sezon puan sırasına göre',empty:'Takım verisi yok',render:b=>this.grid(b)}));
+  },
+  update(){renderPanel('teams-grid')},
+  grid(body){
+    const st=standings(YEAR,'team'),dst=standings(YEAR,'driver');
+    body.append(h('div',{class:'team-grid'},st.map(s=>{const t=teamById(s.id);
+      return h('article',{class:'team-card',style:'--team:'+t.color,'aria-labelledby':'tc-'+t.id},
+        h('div',{class:'tc-strip','aria-hidden':'true'}),
+        h('div',{class:'tc-head'},monogram(t,'lg'),h('div',null,h('h3',{id:'tc-'+t.id},t.name),h('p',{class:'tc-car'},'Araç · '+t.car)),h('span',{class:'tc-pos','aria-label':'Şampiyona sırası '+s.pos},'P'+s.pos)),
+        h('div',{class:'tc-silhouette'},carSVG(t)),
+        h('div',{class:'tc-drivers'},teamDrivers(t.id).map(d=>h('a',{class:'tc-driver',href:'#/pilotlar/'+d.code},h('span',{class:'n num'},d.num),h('b',null,d.code),h('span',null,d.name+' · '+dst.find(x=>x.id===d.code).pts+' p')))),
+        h('dl',{class:'tc-staff'},h('div',null,h('dt',null,'Takım patronu'),h('dd',null,t.principal)),h('div',null,h('dt',null,'Teknik direktör'),h('dd',null,t.tech))),
+        h('dl',{class:'tc-summary'},stat('Puan',s.pts),stat('Galibiyet',s.wins),stat('Podyum',s.pods)),
+        h('div',{class:'tc-spark'},sparkline(cumulative(YEAR,'team',t.id),t.color,t.name+' kümülatif puan eğrisi')));
+    })));
+  }
+};
+
+/* ---------------- 6 · YARIŞ ANALİZİ ---------------- */
+V.race={
+  S:{round:null,year:null,A:null,B:null,vis:null},
+  IDS:['race-results','race-laps','race-cmp','race-stints','race-pits'],
+  mount(root){
+    const S_=this.S;
+    this.cRace=combo({label:'Yarış seç',getOptions:()=>getSeason(YEAR).races.map(rc=>({value:rc.round,label:`R${String(rc.round).padStart(2,'0')} · ${rc.track.gp} GP`,sub:rc.cancelled?'İptal':rc.pending?'Henüz yok':rc.track.code,keys:rc.track.circuit})),value:1,onChange:v=>this.setRound(v,true)});
+    this.info=h('div',{class:'race-info',role:'status'});
+    const drvOpts=()=>{const rc=getSeason(YEAR).races[(S_.round||1)-1];const codes=rc&&rc.results.length?rc.results.map(r=>r.code):DRIVERS.map(d=>d.code);
+      return codes.map(c=>{const d=drvByCode(c),t=teamById(d.team);return{value:d.code,label:`${d.code} · ${d.name}`,sub:t.short,color:t.color,keys:String(d.num)}})};
+    this.cA=combo({label:'Pilot A',labelPrefix:'A',getOptions:drvOpts,value:null,onChange:v=>{if(v===S_.B)S_.B=S_.A;S_.A=v;this.cB.setValue(S_.B);renderPanel('race-cmp')}});
+    this.cB=combo({label:'Pilot B',labelPrefix:'B',getOptions:drvOpts,value:null,onChange:v=>{if(v===S_.A)S_.A=S_.B;S_.B=v;this.cA.setValue(S_.A);renderPanel('race-cmp')}});
+    root.append(viewHead('race-h','Sezon + yarış seçici','Yarış Analizi','Sonuçlar, tüm gridin tur süreleri, iki pilot karşılaştırması, lastik stratejisi, pit stop analizi ve makine öğrenmesi tahmini.'),
+      h('div',{class:'race-controls'},this.cRace,
+        h('div',{class:'race-nav'},h('button',{type:'button',class:'btn btn-icon','aria-label':'Önceki yarış',onclick:()=>this.step(-1)},'←'),h('button',{type:'button',class:'btn btn-icon','aria-label':'Sonraki yarış',onclick:()=>this.step(1)},'→')),
+        this.info),
+      h('div',{class:'dash'},
+        panel('race-results',{needs:RACE_NEEDS,title:'Yarış sonucu',sub:'Klasman · grid · fark',cls:'lg-7',empty:'Bu yarış için veri yok',render:b=>this.results(b)}),
+        panel('race-ml',{title:'ML tahmin kartı',sub:'Yarış öncesi tahmin vs gerçek',cls:'lg-5 ml-card',empty:'Bu yarış için veri yok',render:b=>this.ml(b),tools:h('span',{class:'badge-predict'},'TAHMİN')}),
+        panel('race-laps',{needs:RACE_NEEDS,title:'Tur süreleri · tüm grid',sub:'Çizgileri seçin · 1. tur ve pit turları hariç',empty:'Bu yarış için veri yok',render:b=>this.laps(b)}),
+        panel('race-cmp',{needs:RACE_NEEDS,title:'İki pilot karşılaştırma',sub:'Kümülatif fark · A − B',empty:'Bu yarış için veri yok',render:b=>this.cmp(b)}),
+        panel('race-stints',{needs:RACE_NEEDS,title:'Lastik stratejisi · tüm grid',sub:'Bitiş sırasına göre',empty:'Bu yarış için veri yok',render:b=>this.stints(b)}),
+        panel('race-pits',{needs:RACE_NEEDS,title:'Pit stop analizi',sub:'Duruş süresi · takım ortalaması',empty:'Bu yarış için veri yok',render:b=>this.pits(b)})));
+  },
+  update(param){
+    const n=getSeason(YEAR).races.length;let r=parseInt(param,10);
+    if(!(r>=1&&r<=n))r=this.S.year===YEAR&&this.S.round?this.S.round:lastRound(YEAR);
+    this.setRound(r,false);
+  },
+  step(d){const n=getSeason(YEAR).races.length;this.setRound(clamp(this.S.round+d,1,n),true)},
+  setRound(r,silent){
+    const S_=this.S;S_.round=r;S_.year=YEAR;S_.vis=null;
+    if(silent)silentHash('yaris-analizi/'+r);
+    this.cRace.setValue(r);
+    const rc=getSeason(YEAR).races[r-1];
+    if(rc.results.length>1){S_.A=rc.results[0].code;S_.B=rc.results[1].code;this.cA.setValue(S_.A);this.cB.setValue(S_.B)}
+    this.info.textContent='';
+    this.info.append(h('b',null,rc.track.gp+' GP'),h('span',null,rc.track.circuit),h('span',null,fmtDate(rc.date)),h('span',null,rc.track.laps+' tur'),rc.cancelled?h('span',{class:'tag-dnf'},'İPTAL'):rc.pending?h('span',null,'Henüz yapılmadı'):h('span',null,'Kazanan: '+rc.results[0].code));
+    this.load();
+  },
+  load(){renderPanels([...this.IDS,'race-ml'])},
+  det(){return getDetail(YEAR,this.S.round)},
+  results(body){
+    const det=this.det();if(!det)return 'empty';
+    body.append(h('div',{class:'table-scroll',tabindex:'0',role:'region','aria-label':'Yarış sonuç tablosu'},
+      h('table',{class:'data-table'},h('caption',{class:'sr-only'},det.t.gp+' GP sonuçları'),
+        h('thead',null,h('tr',null,['Poz','Pilot','Takım','Grid','+/−','Süre / Fark','Pit','En iyi tur','Puan'].map((c,i)=>h('th',{scope:'col',class:i>=3&&i!==5?'r':null},c)))),
+        h('tbody',null,det.rows.map(x=>{const d=drvByCode(x.code),t=teamById(x.team),gain=x.dnf||x.grid==null||x.pos==null?null:x.grid-x.pos;
+          return h('tr',null,
+            h('td',null,x.dnf?h('span',{class:'tag-dnf'},'DNF'):h('span',{class:'pos pos-'+x.pos},x.pos)),
+            h('td',null,h('span',{class:'cell-driver',style:'--team:'+t.color},h('span',{class:'stripe'}),h('b',null,d.code),h('span',null,d.name))),
+            h('td',{style:'color:var(--c-text-2)'},t.name),
+            h('td',{class:'r num'},x.grid??DASH),
+            h('td',{class:'r'},gain==null?h('span',{class:'chg chg-same'},'—'):gain>0?h('span',{class:'chg chg-up'},'▲'+gain):gain<0?h('span',{class:'chg chg-down'},'▼'+(-gain)):h('span',{class:'chg chg-same'},'±0')),
+            h('td',{class:'num'},x.gapTxt),
+            h('td',{class:'r num'},x.pitStops.length),
+            h('td',{class:'r num',style:x.code===det.fastest.code?'color:var(--c-accent);font-weight:700':null},fmtLap(x.best)),
+            h('td',{class:'r num'},h('b',null,x.points)))})))));
+  },
+  laps(body){
+    const det=this.det();if(!det)return 'empty';const S_=this.S;
+    if(!S_.vis)S_.vis=new Set(det.rows.slice(0,5).map(x=>x.code));
+    const seen={};
+    const series=det.rows.map(x=>{const t=teamById(x.team);const dash=seen[t.id]?'5 4':null;seen[t.id]=1;
+      return{key:x.code,name:x.code,color:t.color,dash,width:1.8,values:x.laps.map((o,i)=>o&&!o.pit&&i>0?o.t:null),hidden:!S_.vis.has(x.code)}});
+    const host=h('div');let chart;
+    const chips=h('div',{class:'chip-row',role:'group','aria-label':'Grafikte gösterilecek pilotlar'});
+    const sync=()=>{series.forEach(s=>s.hidden=!S_.vis.has(s.key));chips.querySelectorAll('[data-code]').forEach(c=>c.setAttribute('aria-pressed',String(S_.vis.has(c.dataset.code))));chart.redraw()};
+    chips.append(
+      h('button',{type:'button',class:'chip chip-ctrl',onclick:()=>{S_.vis=new Set(det.rows.slice(0,5).map(x=>x.code));sync()}},'İlk 5'),
+      h('button',{type:'button',class:'chip chip-ctrl',onclick:()=>{S_.vis=new Set(det.rows.map(x=>x.code));sync()}},'Tümü'),
+      h('button',{type:'button',class:'chip chip-ctrl',onclick:()=>{S_.vis=new Set();sync()}},'Temizle'),
+      ...det.rows.map(x=>h('button',{type:'button',class:'chip','data-code':x.code,style:'--team:'+teamById(x.team).color,'aria-pressed':String(S_.vis.has(x.code)),onclick:()=>{S_.vis.has(x.code)?S_.vis.delete(x.code):S_.vis.add(x.code);sync()}},h('i'),x.code)));
+    body.append(chips,host,h('p',{class:'note'},'Aynı takımın ikinci pilotu kesikli çizgiyle gösterilir.'));
+    chart=lineChart(host,{aria:'Tüm pilotların tur süresi grafiği',height:320,x:det.lapsRef.map((_,i)=>String(i+1)),xTitle:i=>'Tur '+(i+1),series,yFmt:fmtLapShort,tipFmt:fmtLap,tipSort:'asc',emptyText:'Grafikte gösterilecek pilot seçin'});
+  },
+  cmp(body){
+    const det=this.det();if(!det)return 'empty';const S_=this.S;
+    const a=det.rows.find(x=>x.code===S_.A),b=det.rows.find(x=>x.code===S_.B);
+    const ca=teamById(a.team).color,cb0=teamById(b.team).color,cb=cb0===ca?'#eceef1':cb0;
+    let ta=0,tb=0;const gap=det.lapsRef.map((_,i)=>{const la=a.laps[i],lb=b.laps[i];if(!la||!lb)return null;ta+=la.t;tb+=lb.t;return ta-tb});
+    const pa=avg(a.pitStops.map(p=>p.still)),pb=avg(b.pitStops.map(p=>p.still));
+    const host=h('div');
+    body.append(h('div',{class:'cmp-pickers'},this.cA,h('span',{class:'vs-head','aria-hidden':'true',style:'padding-bottom:12px'},'VS'),this.cB),
+      h('dl',{class:'kpis',style:'margin:0 0 16px'},
+        h('div',{class:'kpi'},h('dt',null,'Bitiş A / B'),h('dd',null,finTxt(a)+' / '+finTxt(b))),
+        h('div',{class:'kpi'},h('dt',null,'Δ en iyi tur'),h('dd',{class:deltaClass(a.best-b.best)},fmtSigned(a.best-b.best))),
+        h('div',{class:'kpi'},h('dt',null,'Δ hız tuzağı'),h('dd',{class:deltaClass(a.speed-b.speed,false)},fmtSigned(a.speed-b.speed,1,''))),
+        h('div',{class:'kpi'},h('dt',null,'Δ ort. pit'),h('dd',{class:isFinite(pa-pb)?deltaClass(pa-pb):''},isFinite(pa-pb)?fmtSigned(pa-pb,2):'—'))),
+      host,legend([{name:'Kümülatif fark (negatif = A önde)',color:'#c8f04a'},{name:'Tur farkı A − B',color:ca,dash:true}]));
+    lineChart(host,{aria:`${a.code} ile ${b.code} arasındaki kümülatif süre farkı`,height:240,ml:52,zero:true,x:gap.map((_,i)=>String(i+1)),xTitle:i=>'Tur '+(i+1),
+      series:[{key:'g',name:'Kümülatif',color:'#c8f04a',values:gap,width:2.4},{key:'l',name:'Tur farkı',color:ca,values:det.lapsRef.map((_,i)=>{const la=a.laps[i],lb=b.laps[i];return la&&lb&&!la.pit&&!lb.pit&&i>0?la.t-lb.t:null}),width:1.4,dash:'3 3'}],
+      yFmt:v=>(v>0?'+':'')+v.toFixed(1)+'s',tipFmt:v=>fmtSigned(v)});
+  },
+  stints(body){
+    const det=this.det();if(!det)return 'empty';
+    body.append(stintStrip(det.rows.map(x=>({label:x.code,color:teamById(x.team).color,stints:x.stints,dnfLap:x.dnf?x.dnfLap:null})),det.t.laps));
+  },
+  pits(body){
+    const det=this.det();if(!det)return 'empty';
+    const all=det.rows.flatMap(x=>x.pitStops.map(p=>({...p,code:x.code,team:x.team})));
+    if(!all.length)return 'empty';
+    const fastest=[...all].sort((a,b)=>a.still-b.still);
+    const teamAvg=TEAMS.map(t=>{const v=all.filter(p=>p.team===t.id).map(p=>p.still);return{t,v:v.length?avg(v):null,n:v.length}}).filter(o=>o.v!=null).sort((a,b)=>a.v-b.v);
+    body.append(h('dl',{class:'kpis',style:'margin:0 0 16px'},
+        h('div',{class:'kpi'},h('dt',null,'Toplam pit'),h('dd',null,h('span',{'data-count':all.length},'0'))),
+        h('div',{class:'kpi'},h('dt',null,'En hızlı duruş'),h('dd',null,fastest[0].still.toFixed(2)+'s')),
+        h('div',{class:'kpi'},h('dt',null,'Ortalama'),h('dd',null,avg(all.map(p=>p.still)).toFixed(2)+'s')),
+        h('div',{class:'kpi'},h('dt',null,'Ort. pit / pilot'),h('dd',null,fmtNum(all.length/det.rows.length,2)))),
+      h('div',{class:'two-col'},
+        h('div',null,h('h4',{class:'sub-h',style:'margin-top:0'},'En hızlı 10 duruş'),barList(fastest.slice(0,10).map(p=>({label:p.code,sub:'T'+p.lap,value:p.still,color:teamById(p.team).color,tip:pitTip(p.code,p)})),{fmt:v=>v.toFixed(2)+'s',max:Math.max(4,fastest[Math.min(9,fastest.length-1)].still),label:'En hızlı 10 pit stop'})),
+        h('div',null,h('h4',{class:'sub-h',style:'margin-top:0'},'Takım ortalaması'),barList(teamAvg.map(o=>({label:o.t.short,sub:o.n+' duruş',value:o.v,color:o.t.color,tip:`${o.t.name}\nOrt. ${o.v.toFixed(2)}s · ${o.n} duruş`})),{fmt:v=>v.toFixed(2)+'s',max:Math.max(...teamAvg.map(o=>o.v)),label:'Takım ortalama pit süreleri'}))),
+      det.anyFallback?h('p',{class:'note'},FB_NOTE):null);
+  },
+  ml(body){
+    const pr=predict(YEAR,this.S.round),P=PRED[YEAR];if(!pr)return 'empty';
+    const base=baselineMAE(YEAR);
+    body.append(h('div',{class:'ml-head'},
+        h('div',null,h('p',{class:'ml-model'},'Model · '+(P.model||DASH)),h('p',{class:'ml-model'},'Özellik: '+((P.features||[]).join(' · ')||DASH))),
+        h('div',{style:'text-align:right'},h('p',{class:'ml-model'},'MAE'),h('p',{class:'ml-mae'},h('span',{'data-count':pr.mae,'data-dec':2},'0'),h('small',null,'poz.')))),
+      h('div',{class:'table-scroll'},h('table',{class:'data-table',style:'min-width:340px'},
+        h('caption',{class:'sr-only'},'Tahmini sıralama ve gerçek sonuç'),
+        h('thead',null,h('tr',null,h('th',{scope:'col'},'Tah.'),h('th',{scope:'col'},'Pilot'),h('th',{scope:'col',class:'r'},'Gerçek'),h('th',{scope:'col',class:'r'},'Hata'))),
+        h('tbody',null,pr.rows.slice(0,10).map(o=>{const d=drvByCode(o.code),t=teamById(o.team),err=o.actual?o.pred-o.actual:null;
+          return h('tr',null,h('td',null,h('span',{class:'pos'},o.pred)),h('td',null,h('span',{class:'cell-driver',style:'--team:'+t.color},h('span',{class:'stripe'}),h('b',null,d.code),h('span',null,t.short))),
+            h('td',{class:'r num'},o.actual?'P'+o.actual:h('span',{class:'tag-dnf'},'DNF')),
+            h('td',{class:'r'},err==null?'—':h('span',{class:'delta '+(err===0?'delta-good':Math.abs(err)<=2?'delta-flat':'delta-bad')},err===0?'✓':(err>0?'+':'−')+Math.abs(err))))})))),
+      h('p',{class:'note'},`İlk 3 isabeti: ${pr.top3hit}/3 · Sezon ort. MAE ${fmtNum(seasonMAE(YEAR),2)}`),
+      h('p',{class:'note'},`Grid tabanlı tahmin MAE: ${fmtNum(base,2)} poz. (başlangıç sırası = tahmin). Model değeri bu farktır.`),
+      h('div',{class:'ml-warn',role:'note'},h('b',null,'TAHMİN'),h('span',null,SAMPLE?'Bu kart istatistiksel bir model çıktısıdır ve örnek veriyle üretilmiştir; yarış sonucu yerine kullanılmamalıdır.':'Bu kart, yalnızca o yarıştan önceki sonuçlarla eğitilmiş istatistiksel bir model çıktısıdır; yarış sonucu yerine kullanılmamalıdır.')));
+  }
+};
+
+/* =========================================================
+   Yönlendirici & global kontroller
+   ========================================================= */
+const mainEl=document.getElementById('main');
+function clearFatal(){const f=document.getElementById('fatal');if(f)f.remove();if(currentView)document.getElementById('view-'+currentView).hidden=false}
+function showFatal(retry){
+  clearFatal();document.querySelectorAll('.view').forEach(v=>v.hidden=true);
+  mainEl.prepend(h('div',{id:'fatal',class:'panel',style:'margin:24px auto;max-width:640px'},h('div',{class:'panel-body'},stateError(retry))));
+}
+async function setYear(y){
+  y=+y;if(y===YEAR)return;
+  const go=async()=>{
+    try{await loadYear(y)}catch(e){
+      document.getElementById('season-select').value=String(YEAR);V.home.seasonSeg&&V.home.seasonSeg.set(YEAR);
+      showFatal(go);return;
+    }
+    YEAR=y;applySeason(y);clearFatal();
+    document.getElementById('season-select').value=String(y);
+    V.tracks.S.track=null;
+    if(currentView)V[currentView].update(null);
+  };
+  return go();
+}
+function route(){
+  const parts=location.hash.replace(/^#\/?/,'').split('/');
+  const name=ROUTES[parts[0]]||'home',param=parts[1]?decodeURIComponent(parts[1]):null;
+  const changed=name!==currentView;
+  const sec=document.getElementById('view-'+name);
+  if(!V[name].mounted){V[name].mount(sec);V[name].mounted=true}
+  if(changed){
+    document.querySelectorAll('.view').forEach(v=>{v.hidden=v!==sec;v.classList.remove('is-entering')});
+    if(!reduced()){void sec.offsetWidth;sec.classList.add('is-entering')}
+    document.querySelectorAll('[data-route]').forEach(a=>{if(a.dataset.route===name)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+    document.title=TITLES[name]+' · PITWALL';
+    const prev=currentView;currentView=name;
+    V[name].update(param);
+    if(prev){window.scrollTo(0,0);const hd=sec.querySelector('#'+name+'-h');hd&&hd.focus({preventScroll:true})}
+  }else V[name].update(param);
+}
+document.getElementById('season-select').addEventListener('change',e=>setYear(e.target.value));
+document.getElementById('state-select').addEventListener('change',e=>{
+  PREVIEW=e.target.value;
+  Object.values(PANELS).forEach(p=>{p.override=null});
+  Object.keys(PANELS).forEach(renderPanel);
+});
+addEventListener('hashchange',route);
+RM.addEventListener&&RM.addEventListener('change',()=>{if(currentView)V[currentView].update(null)});
+if(!location.hash)history.replaceState(null,'','#/ana-sayfa');
+async function boot(){
+  clearFatal();
+  mainEl.prepend(h('div',{id:'fatal',class:'panel',style:'margin:24px auto;max-width:640px'},h('div',{class:'panel-body'},stateLoading())));
+  try{
+    INDEX=await fetchJSON('data/index.json');
+    YEARS=(INDEX.years||[]).slice().sort((a,b)=>b-a);
+    if(!YEARS.length)throw new Error('index.json: yıl yok');
+    YEAR=YEARS[0];await loadYear(YEAR);
+  }catch(e){showFatal(boot);return}
+  SAMPLE=INDEX.sample===true;
+  document.getElementById('sample-pill').hidden=!SAMPLE;
+  if(SAMPLE)document.getElementById('footer-note').textContent='PITWALL bağımsız bir veri bilimi projesidir. Bu sürümde gösterilen veriler ÖRNEK VERİDİR; gerçek sonuçları yansıtmaz.';
+  document.getElementById('footer-meta').textContent=[(INDEX.sources||[]).join(' · '),INDEX.generated_at?'güncelleme '+INDEX.generated_at.slice(0,10):''].filter(Boolean).join(' · ');
+  const sel=document.getElementById('season-select');YEARS.forEach(y=>sel.append(h('option',{value:y},y)));sel.value=String(YEAR);
+  applySeason(YEAR);clearFatal();route();
+}
+boot();

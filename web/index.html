@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>PITWALL — F1 Veri Bilimi ve Yarış Analizi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">İçeriğe atla</a>
+
+<header class="app-header">
+  <a class="brand" href="#/ana-sayfa" aria-label="PITWALL ana sayfa">
+    <svg class="brand-mark" viewBox="0 0 30 22" aria-hidden="true"><path d="M1 18 L11 18 L19 4 L29 4" fill="none" stroke="#c8f04a" stroke-width="3" stroke-linecap="square"/><path d="M1 12 L8 12" stroke="#eceef1" stroke-width="2"/><path d="M1 6 L12 6" stroke="#eceef1" stroke-width="2" opacity=".5"/></svg>
+    <span class="brand-word">PIT<b>WALL</b></span>
+  </a>
+  <nav class="main-nav" aria-label="Ana gezinme">
+    <a class="nav-link" href="#/ana-sayfa" data-route="home">Ana Sayfa</a>
+    <a class="nav-link" href="#/pilotlar" data-route="drivers">Pilotlar</a>
+    <a class="nav-link" href="#/pistler" data-route="tracks">Pistler</a>
+    <a class="nav-link" href="#/puan-durumu" data-route="standings">Puan Durumu</a>
+    <a class="nav-link" href="#/takimlar" data-route="teams">Takımlar</a>
+    <a class="nav-link" href="#/yaris-analizi" data-route="race">Yarış Analizi</a>
+  </nav>
+  <div class="header-tools">
+    <span class="sample-pill header-sample" id="sample-pill" title="Bu veriler örnektir" hidden>ÖRNEK VERİ</span>
+    <div class="tool tool-season">
+      <label class="tool-label" for="season-select">Sezon</label>
+      <select class="select" id="season-select"></select>
+    </div>
+    <div class="tool tool-state">
+      <label class="tool-label" for="state-select">Durum</label>
+      <select class="select" id="state-select" aria-describedby="state-help">
+        <option value="data">Canlı</option>
+        <option value="loading">Yükleniyor</option>
+        <option value="empty">Boş</option>
+        <option value="error">Hata</option>
+      </select>
+      <span id="state-help" class="sr-only">Tüm veri panellerinde ekran durumunu önizler</span>
+    </div>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <section class="view" id="view-home" data-view="home" aria-labelledby="home-h" hidden></section>
+  <section class="view" id="view-drivers" data-view="drivers" aria-labelledby="drivers-h" hidden></section>
+  <section class="view" id="view-tracks" data-view="tracks" aria-labelledby="tracks-h" hidden></section>
+  <section class="view" id="view-standings" data-view="standings" aria-labelledby="standings-h" hidden></section>
+  <section class="view" id="view-teams" data-view="teams" aria-labelledby="teams-h" hidden></section>
+  <section class="view" id="view-race" data-view="race" aria-labelledby="race-h" hidden></section>
+  <noscript><p style="padding:24px">PITWALL'un çalışması için JavaScript gerekir.</p></noscript>
+</main>
+
+<footer class="app-footer">
+  <p id="footer-note">PITWALL bağımsız bir veri bilimi projesidir. Veriler Jolpica-F1 ve OpenF1 kaynaklarından derlenir; resmi kurum ve markalarla ilişkisi yoktur. Model çıktıları tahmindir.</p>
+  <p class="mono" id="footer-meta"></p>
+</footer>
+
+<nav class="bottom-nav" aria-label="Alt gezinme">
+  <a class="bn-link" href="#/ana-sayfa" data-route="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/></svg>Ana</a>
+  <a class="bn-link" href="#/pilotlar" data-route="drivers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 15a8 8 0 0 1 16-2v4H4z"/><path d="M10 13h10"/><path d="M4 19h16"/></svg>Pilot</a>
+  <a class="bn-link" href="#/pistler" data-route="tracks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19c-2-3 0-6 3-6s3-4 1-6 4-4 7-2 5 6 2 8-1 4 1 5-3 3-6 2-6 2-8-1z"/></svg>Pist</a>
+  <a class="bn-link" href="#/puan-durumu" data-route="standings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20V12h5v8M9 20V6h6v14M15 20v-9h5v9"/></svg>Puan</a>
+  <a class="bn-link" href="#/takimlar" data-route="teams"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg>Takım</a>
+  <a class="bn-link" href="#/yaris-analizi" data-route="race"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 17l5-6 4 3 4-7 5 5"/><path d="M3 21h18"/></svg>Analiz</a>
+</nav>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
