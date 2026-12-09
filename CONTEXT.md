@@ -24,3 +24,9 @@
 - **Ana sayfa:** start ışıkları sönünce takım araçları (sıralamaya göre) soldan girer; reduced-motion'da statik.
 - **Takımlar:** karta tıkla → sağdan kayan panel: araç, pilot portreleri + istatistik, takım patronu ve teknik direktör. Esc/arka plan ile kapanır.
 - Smoke testi formula1.com isteklerini yerel yer tutucuya yönlendirir (konteyner erişemez).
+
+## Güncelleme · v2 görsel yenileme
+- Ana sayfa = açılış vitrini: başlangıç ışıkları → her takımın aracı büyük, 5.2 sn'de bir sıradaki takıma geçer (soldan/sağdan giriş, hız çizgileri, dev takım adı). Duraklat/ileri/geri, nokta şeridi ilerleme çubuğu, ← → tuşları, üzerine gelince durur.
+- Pilotlar: yan liste kalktı → yatay seçim şeridi; seçili pilot büyük portre "spotlight" (dev numara, takım rengi).
+- Pistler: yan liste → yatay pist şeridi; büyük pist çizimi + üzerinde dönen araç noktası; A/B özet kartlarında karşı karşıya bakan portreler.
+- `prefers-reduced-motion`: tüm yeni animasyonlar kapalı.
