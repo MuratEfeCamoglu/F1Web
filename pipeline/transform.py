@@ -1,0 +1,193 @@
+"""Saf fonksiyonlar: ham API JSON -> web/data sözleşmesi."""
+from __future__ import annotations
+
+import re
+from datetime import date, datetime, timedelta
+
+import numpy as np
+
+DEFAULT_COLOR = "#878f9a"
+CC_NAT = {
+    "British": "GBR", "Dutch": "NLD", "Monegasque": "MCO", "Spanish": "ESP", "Australian": "AUS",
+    "Thai": "THA", "Mexican": "MEX", "French": "FRA", "German": "DEU", "Canadian": "CAN",
+    "Japanese": "JPN", "Chinese": "CHN", "Finnish": "FIN", "Danish": "DNK", "Italian": "ITA",
+    "American": "USA", "New Zealander": "NZL", "Brazilian": "BRA", "Argentine": "ARG",
+    "Argentinian": "ARG", "Swiss": "CHE", "Russian": "RUS", "Polish": "POL", "Belgian": "BEL",
+    "Swedish": "SWE", "Austrian": "AUT", "Indonesian": "IDN", "Venezuelan": "VEN", "Colombian": "COL",
+    "Indian": "IND", "Hungarian": "HUN", "Portuguese": "PRT", "Czech": "CZE", "Irish": "IRL",
+    "South African": "ZAF", "Malaysian": "MYS", "Estonian": "EST",
+}
+CC_COUNTRY = {
+    "Australia": "AUS", "China": "CHN", "Japan": "JPN", "Bahrain": "BHR", "Saudi Arabia": "SAU",
+    "USA": "USA", "United States": "USA", "Italy": "ITA", "Monaco": "MCO", "Spain": "ESP",
+    "Canada": "CAN", "Austria": "AUT", "UK": "GBR", "United Kingdom": "GBR", "Belgium": "BEL",
+    "Hungary": "HUN", "Netherlands": "NLD", "Azerbaijan": "AZE", "Singapore": "SGP", "Mexico": "MEX",
+    "Brazil": "BRA", "Qatar": "QAT", "UAE": "ARE", "United Arab Emirates": "ARE", "Portugal": "PRT",
+    "Turkey": "TUR", "France": "FRA", "Germany": "DEU", "Russia": "RUS", "Malaysia": "MYS",
+}
+GP_TR = {
+    "Australia": "Avustralya", "China": "Çin", "Japan": "Japonya", "Bahrain": "Bahreyn",
+    "Saudi Arabia": "Suudi Arabistan", "USA": "ABD", "United States": "ABD", "Italy": "İtalya",
+    "Monaco": "Monako", "Spain": "İspanya", "Canada": "Kanada", "Austria": "Avusturya",
+    "UK": "Britanya", "United Kingdom": "Britanya", "Belgium": "Belçika", "Hungary": "Macaristan",
+    "Netherlands": "Hollanda", "Azerbaijan": "Azerbaycan", "Singapore": "Singapur", "Mexico": "Meksika",
+    "Brazil": "Brezilya", "Qatar": "Katar", "UAE": "Abu Dhabi", "United Arab Emirates": "Abu Dhabi",
+    "Portugal": "Portekiz", "Turkey": "Türkiye", "France": "Fransa", "Germany": "Almanya",
+}
+COMPOUND = {"SOFT": "S", "MEDIUM": "M", "HARD": "H", "INTERMEDIATE": "I", "WET": "W"}
+
+
+def merge_results(pages: list[dict]) -> list[dict]:
+    """Sayfalanmış /results.json yanıtlarını tur başına tek Race'e birleştirir."""
+    races: dict[int, dict] = {}
+    for p in pages:
+        for r in p["MRData"]["RaceTable"]["Races"]:
+            rd = int(r["round"])
+            if rd in races:
+                races[rd]["Results"] += r["Results"]
+            else:
+                races[rd] = r
+    return [races[k] for k in sorted(races)]
+
+
+def is_dnf(status: str) -> bool:
+    return not (status in ("Finished", "Lapped") or re.fullmatch(r"\+\d+ Laps?", status))
+
+
+def _result_row(r: dict) -> dict:
+    dnf = is_dnf(r["status"])
+    return {
+        "code": r["Driver"].get("code") or r["Driver"]["driverId"][:3].upper(),
+        "team": r["Constructor"]["constructorId"],
+        "grid": int(r["grid"]),
+        "pos": None if dnf else int(r["position"]),
+        "order": int(r["position"]),
+        "dnf": dnf,
+        "dnfLap": int(r["laps"]) if dnf else None,
+        "points": float(r["points"]) if "." in r["points"] else int(r["points"]),
+        "status": r["status"],
+    }
+
+
+def team_colors(race: dict, of1_drivers: list[dict]) -> dict[str, str]:
+    """constructorId -> '#rrggbb' (OpenF1 sürücü kısaltmasıyla eşleştirilir)."""
+    by_code = {d["name_acronym"]: d.get("team_colour") for d in of1_drivers}
+    out: dict[str, str] = {}
+    for r in race["Results"]:
+        col = by_code.get(r["Driver"].get("code"))
+        if col:
+            out.setdefault(r["Constructor"]["constructorId"], "#" + col.lstrip("#").lower())
+    return out
+
+
+def season(year: int, schedule: list[dict], result_races: list[dict], colors: dict[str, str],
+           meta: dict, today: date) -> dict:
+    res = {int(r["round"]): r for r in result_races}
+    teams: dict[str, dict] = {}
+    drivers: dict[str, dict] = {}
+    tracks: dict[str, dict] = {}
+    races = []
+    for s in schedule:
+        rd, d = int(s["round"]), date.fromisoformat(s["date"])
+        if d > today:
+            continue
+        circ, loc = s["Circuit"], s["Circuit"]["Location"]
+        r = res.get(rd)
+        results = [_result_row(x) for x in r["Results"]] if r else []
+        tracks.setdefault(circ["circuitId"], {
+            "id": circ["circuitId"], "gp": GP_TR.get(loc["country"], loc["country"]),
+            "circuit": circ["circuitName"], "cc": CC_COUNTRY.get(loc["country"]),
+            "laps": max((int(x["laps"]) for x in r["Results"]), default=None) if r else None, "km": None})
+        if r:
+            for x in r["Results"]:
+                c, dr = x["Constructor"], x["Driver"]
+                teams.setdefault(c["constructorId"], {
+                    "id": c["constructorId"], "name": c["name"],
+                    "color": colors.get(c["constructorId"], DEFAULT_COLOR),
+                    **{k: None for k in ("car", "principal", "tech")},
+                    **meta.get(f"{year}:{c['constructorId']}", {})})
+                code = dr.get("code") or dr["driverId"][:3].upper()
+                drivers[code] = {"num": int(dr.get("permanentNumber") or x["number"]), "code": code,
+                                 "name": f"{dr['givenName']} {dr['familyName']}",
+                                 "cc": CC_NAT.get(dr["nationality"]), "team": c["constructorId"]}
+        races.append({"round": rd, "track_id": circ["circuitId"], "date": s["date"],
+                      "cancelled": not results, "results": results})
+    done = [x["round"] for x in races if not x["cancelled"]]
+    return {"year": year, "teams": list(teams.values()), "drivers": list(drivers.values()),
+            "tracks": list(tracks.values()), "races": races,
+            "periods": [a.tolist() for a in np.array_split(np.array(done, dtype=int), 4)]}
+
+
+def match_session(sessions: list[dict], race_date: str) -> dict | None:
+    """OpenF1 yarış oturumunu Jolpica tarihine (±1 gün) göre bulur."""
+    d = date.fromisoformat(race_date)
+    for s in sessions:
+        if s.get("session_name") != "Race" or s.get("is_cancelled"):
+            continue
+        sd = datetime.fromisoformat(s["date_start"]).date()
+        if abs(sd - d) <= timedelta(days=1):
+            return s
+    return None
+
+
+def _fmt_total(sec: float) -> str:
+    ms = round(sec * 1000)
+    h, ms = divmod(ms, 3_600_000)
+    m, ms = divmod(ms, 60_000)
+    return f"{h}:{m:02d}:{ms // 1000:02d}.{ms % 1000:03d}"
+
+
+def race(rd: int, jrace: dict, drivers: list[dict], laps: list[dict], stints: list[dict],
+         pits: list[dict]) -> dict:
+    """Tek yarış detayı; satırlar Jolpica sonuç sırasıyla."""
+    results = jrace["Results"]
+    n_laps = max(int(r["laps"]) for r in results)
+    num = {d["name_acronym"]: d["driver_number"] for d in drivers}
+    win_ms = next((int(r["Time"]["millis"]) for r in results if r["position"] == "1" and "Time" in r), None)
+    rows = []
+    for r in results:
+        code = r["Driver"].get("code")
+        dn = num.get(code)
+        row_laps = [x for x in laps if x["driver_number"] == dn]
+        st = sorted((x for x in stints if x["driver_number"] == dn), key=lambda x: x["stint_number"])
+        comp = {}
+        for s in st:
+            for i in range(s["lap_start"], (s["lap_end"] or n_laps) + 1):
+                comp[i] = COMPOUND.get((s["compound"] or "").upper())
+        pit = [p for p in pits if p["driver_number"] == dn]
+        pit_laps = {p["lap_number"] for p in pit}
+        lap_arr: list = [None] * n_laps
+        for l in row_laps:
+            i = l["lap_number"] - 1
+            if 0 <= i < n_laps and l.get("lap_duration"):
+                lap_arr[i] = {"t": l["lap_duration"], "c": comp.get(l["lap_number"]),
+                              "pit": l["lap_number"] in pit_laps}
+        timed = [l for l in row_laps if l.get("lap_duration")]
+        best = min(timed, key=lambda l: l["lap_duration"], default=None)
+        speeds = [l["st_speed"] for l in row_laps if l.get("st_speed")]
+        dnf = is_dnf(r["status"])
+        lapped = not dnf and int(r["laps"]) < n_laps
+        total = int(r["Time"]["millis"]) / 1000 if not dnf and not lapped and "Time" in r else None
+        gap = round(total - win_ms / 1000, 3) if total is not None and win_ms else None
+        if dnf:
+            txt = f"DNF · T{r['laps']}"
+        elif r["position"] == "1":
+            txt = _fmt_total(total) if total else "—"
+        elif gap is not None:
+            txt = f"+{gap:.3f}s"
+        else:
+            m = re.match(r"\+(\d+)", r["status"])
+            txt = f"+{m.group(1) if m else n_laps - int(r['laps'])} Tur"
+        rows.append({
+            "code": code, "laps": lap_arr,
+            "stints": [{"c": COMPOUND.get((s["compound"] or "").upper()), "from": s["lap_start"],
+                        "to": s["lap_end"] or n_laps} for s in st],
+            "best": best["lap_duration"] if best else None,
+            "sectors": [best.get(f"duration_sector_{i}") for i in (1, 2, 3)] if best else None,
+            "speed": float(max(speeds)) if speeds else None,
+            "pitStops": [{"lap": p["lap_number"], "still": p.get("stop_duration"), "lane": p.get("lane_duration")}
+                         for p in sorted(pit, key=lambda p: p["lap_number"])],
+            "total": total, "gap": gap, "gapTxt": txt})
+    bests = [(x["best"], x["code"]) for x in rows if x["best"]]
+    fast = min(bests, default=None)
+    return {"round": rd, "fastest": {"code": fast[1], "t": fast[0]} if fast else None, "rows": rows}
