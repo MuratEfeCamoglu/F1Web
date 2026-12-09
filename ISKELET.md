@@ -22,7 +22,7 @@
 
 **Kabul kriterleri**
 1. `python -m pipeline.build` hatasız `web/data/*.json` üretir.
-2. 6 sayfa açılır, konsol hatası yok, 360px–1920px responsive.
+2. 6 görünüm açılır, konsol hatası yok, 360px–1920px responsive.
 3. Pistler sayfasında 2 pilot seçimi grafikleri günceller.
 4. Puan Durumu 4 dönem grafiği gösterir.
 5. ML modeli test MAE'si baseline'dan (grid = bitiş) düşük.
@@ -32,48 +32,76 @@
 ## 4. Teknoloji Yığını ve Seçim Nedenleri
 | Katman | Seçim | Neden |
 |---|---|---|
-| Veri | **FastF1** (MIT) | Ücretsiz, tur/sektör/lastik/pit/telemetri, 2018+, yerel cache |
-| Veri | **Jolpica-F1 API** (Ergast halefi) | Ücretsiz, anahtarsız; puan, takvim, kadro |
+| Veri | **Jolpica-F1 API** (Ergast halefi) | Ücretsiz, anahtarsız; takvim, sonuç, grid, kadro |
+| Veri | **OpenF1 API** | Ücretsiz geçmiş veri, anahtarsız; tur, sektör, hız tuzağı, lastik stint, pit duruş |
+| HTTP | requests | Basit; disk cache `.cache/` (JSON dosya) |
 | Analiz | Pandas, NumPy | İstek; standart |
 | ML | scikit-learn `GradientBoostingRegressor` | Küçük tablo verisinde güçlü, ek bağımlılık yok |
 | Frontend | HTML + CSS + Vanilla JS (ES modules) | İstek; build adımı yok |
-| Grafik | Chart.js (MIT, `web/vendor/` içinde tek dosya) | Hafif, responsive, animasyonlu |
-| Test | pytest, Playwright (Python) | Ortamda hazır, az kurulum |
+| Grafik | Tasarımın kendi SVG grafikleri (`lineChart`, `barList`, `gauge`) | Ek bağımlılık yok, tasarıma birebir |
+| Test | pytest; Playwright (Node, ortamda kurulu) | Ek kurulum yok |
 
-**Reddedilenler:** React/Vite (build yükü), backend sunucu (statik JSON yeterli), D3 (fazla kod), XGBoost (gereksiz bağımlılık).
+**Reddedilenler:** FastF1 (2026 itibarıyla F1 livetiming hesap istiyor, hesapsız tur verisi gelmiyor), Chart.js (tasarımda SVG grafikler var), React/Vite, backend sunucu, XGBoost.
 
 ## 5. Mimari
 ```
-FastF1 + Jolpica ──► pipeline/fetch.py ──► analyze.py / periods.py ──► model.py
-                                                   │
-                                          build.py ▼
-                                       web/data/*.json ──► web/*.html + js (fetch)
+Jolpica + OpenF1 ──► fetch.py (cache) ──► transform.py ──► model.py
+                                              │
+                                     build.py ▼
+                                  web/data/**.json ──► web/index.html + js/app.js
 ```
 - Offline batch: pipeline elle/zamanlı çalışır, JSON üretir.
 - Site saf statik; herhangi statik host'ta yayınlanır.
 
-## 6. Veri Modeli (web/data)
-| Dosya | Alanlar |
-|---|---|
-| `meta.json` | `generated_at`, `seasons[]`, `source` |
-| `drivers.json` | `[{id, code, name, number, team_id, country, stats:{starts,wins,podiums,points,avg_finish,avg_quali}, by_circuit:{circuit_id:{avg_finish,best_lap}}}]` |
-| `teams.json` | `[{id, name, color, car, drivers[], tech_staff:{principal,technical_director}}]` |
-| `circuits.json` | `[{id, name, country, laps, length_km}]` |
-| `standings_{season}.json` | `{drivers:[{id,points,pos}], teams:[...], periods:[{p:1..4, rounds[], driver_points:{id:pts}, team_points:{id:pts}}], progression:{id:[cum_pts per round]}}` |
-| `races/{season}_{round}.json` | `{info, results[], laps:{driver_id:[sec]}, sectors:{driver_id:[s1,s2,s3 best]}, speed_trap:{id:kmh}, stints:{id:[{compound,start,end}]}, pits:{id:[{lap,duration}]}}` |
-| `predictions.json` | `{race, model:{mae,baseline_mae}, items:[{driver_id, pred_pos}]}` |
+## 6. Veri Sözleşmesi (web/data) – pipeline ↔ frontend
+Şekiller tasarımdaki `getSeason`/`getDetail`/`predict` çıktısıyla aynı (design/pitwall.html satır ~809–930). Puan durumu, istatistik, kümülatif puan frontend'de hesaplanır (tasarım kodu).
 
-**Dönem tanımı:** Sezonun tamamlanan turları 4 eşit gruba bölünür (`numpy.array_split`).
+`index.json`
+```json
+{"generated_at":"ISO","years":[2026,2025,2024],"sources":["Jolpica-F1","OpenF1"],"sample":false}
+```
+`{y}/season.json`
+```json
+{"year":2026,
+ "teams":[{"id":"mclaren","name":"McLaren","color":"#ff8000","car":null,"principal":null,"tech":null}],
+ "drivers":[{"num":4,"code":"NOR","name":"Lando Norris","cc":"GBR","team":"mclaren"}],
+ "tracks":[{"id":"albert_park","gp":"Avustralya","circuit":"Albert Park","cc":"AUS","laps":58,"km":null}],
+ "races":[{"round":1,"track_id":"albert_park","date":"2026-03-08","cancelled":false,
+   "results":[{"code":"NOR","team":"mclaren","grid":1,"pos":1,"order":1,"dnf":false,"dnfLap":null,"points":25,"status":"Finished"}]}],
+ "periods":[[1,2,3,4,5,6],[7,8,9,10,11,12],[13,14,15,16,17],[18,19,20,21,22]]}
+```
+- id'ler Jolpica (`constructorId`, `circuitId`); `code` = 3 harf kısaltma. `results[].team` yarış anındaki takım; `drivers[].team` son takım.
+- `order` = bitiş sırası (DNF'ler sonda); `pos` DNF ise null. Sprint puanı dahil değil (sadece GP).
+- `car/principal/tech` API'de yok → `pipeline/static/teams_meta.json` (elle, null = "—").
+- `periods`: tamamlanan turlar 4 gruba (`numpy.array_split`).
+
+`{y}/race_{round}.json` (OpenF1; satırlar sonuç sırasıyla)
+```json
+{"round":1,"fastest":{"code":"NOR","t":82.167},
+ "rows":[{"code":"NOR","laps":[null,{"t":84.1,"c":"M","pit":false}],"stints":[{"c":"M","from":1,"to":17}],
+   "best":82.167,"sectors":[27.1,22.3,32.7],"speed":318.0,
+   "pitStops":[{"lap":17,"still":2.4,"lane":21.3}],"total":4986.8,"gap":0,"gapTxt":"1:23:06.801"}]}
+```
+- `laps[i]` = (i+1). tur; süre yoksa veya sürmediyse `null`. `c` ∈ S M H I W (bilinmiyor → null).
+- `sectors` = en hızlı turun sektörleri; `speed` = maks hız tuzağı (km/s); `still` = duruş süresi (yoksa null), `lane` = pit şeridi süresi.
+
+`{y}/predictions.json`
+```json
+{"model":"GradientBoostingRegressor","features":["grid","form3","team_form3","track_hist"],
+ "mae":3.1,"baseline_mae":3.6,
+ "races":{"5":{"rows":[{"code":"NOR","team":"mclaren","pred":1,"actual":2}],"mae":2.8,"top3hit":2}}}
+```
+- Walk-forward: tur r için model yalnız r'den önceki yarışlarla eğitilir (sızıntı yok). Yeterli geçmiş yoksa tur anahtarı yok → UI boş durum.
+- `baseline_mae` = grid sırası = tahmin.
 
 **ML özellikleri:** grid, son 3 yarış ort. bitiş, pistte geçmiş ort., takım son 3 yarış ort., quali farkı (pole'a sn). Hedef: bitiş pozisyonu. Zaman sıralı split (geleceği sızdırma yok).
 
 ## 7. Klasör Yapısı
 ```
-pipeline/  fetch.py analyze.py periods.py model.py build.py
-tests/     test_analyze.py test_periods.py test_model.py e2e/test_pages.py
-web/       index.html pilotlar.html pistler.html puan.html takimlar.html yaris.html
-           css/style.css js/{api,charts,<sayfa>}.js vendor/chart.umd.js data/
-design/    f1-design.html   (Claude Design çıktısı, salt referans)
+pipeline/  fetch.py transform.py model.py build.py static/teams_meta.json
+tests/     test_transform.py test_model.py fixtures/ e2e/smoke.mjs
+web/       index.html css/style.css js/app.js data/
+design/    pitwall.html   (Claude Design çıktısı, salt referans)
 ```
 
 ## 8. Güvenlik
@@ -82,14 +110,14 @@ design/    f1-design.html   (Claude Design çıktısı, salt referans)
 - Resmi F1/takım logoları ve araç fotoğrafları gömülmez (telif) → takım rengi + monogram + metin.
 
 ## 9. Performans
-- FastF1 cache (`FASTF1_CACHE`) → tekrar indirme yok.
+- API yanıtları `.cache/` altında → tekrar indirme yok, OpenF1 hız sınırına saygı.
 - Yarış JSON'ları ayrı dosya, sayfa sadece seçileni yükler.
 - Tur dizileri saniye (float, 3 ondalık) → küçük dosya.
-- Chart.js tek dosya, `defer`; animasyonlar `prefers-reduced-motion` saygılı.
+- Grafikler saf SVG; animasyonlar `prefers-reduced-motion` saygılı.
 
 ## 10. Geliştirme Aşamaları
 1. Dokümanlar + TASARIM_PROMPT ✅
-2. Claude Design HTML bekle → `design/f1-design.html`
+2. Claude Design HTML → `design/pitwall.html` ✅
 3. Pipeline (fetch → analyze → periods → build) + pytest
 4. ML model + değerlendirme
 5. Web sayfaları (tasarıma bağlı)
@@ -98,9 +126,9 @@ design/    f1-design.html   (Claude Design çıktısı, salt referans)
 ## 11. Riskler ve Varsayımlar
 | Risk | Önlem |
 |---|---|
-| Bu çalışma ortamında `api.jolpi.ca` ve `livetiming.formula1.com` erişilemiyor (2026-12-09 kontrol: bağlantı yok) | Ağ izni iste veya pipeline'ı kullanıcı makinesinde çalıştır; yoksa UI yalnızca `tests/fixtures` ile, "ÖRNEK VERİ" etiketiyle test edilir |
-| FastF1 2026 verisi eksik/gecikmeli | Sadece tamamlanan oturumlar işlenir |
+| F1 livetiming hesap istiyor (FastF1 kullanılamaz) | OpenF1'e geçildi; `f1web` bulut ortamı `api.jolpi.ca` + `api.openf1.org` izinli |
+| OpenF1 hız sınırı / eksik alan | Cache + yeniden deneme; eksik alan null → UI "—" |
 | Az veri → zayıf ML | Baseline ile kıyas raporlanır, abartılmaz |
-| Teknik ekip bilgisi API'de yok | `pipeline/static/teams_meta.json` elle tutulur |
+| Araç adı / teknik ekip API'de yok | `pipeline/static/teams_meta.json` elle doldurulur, boşsa "—" |
 
 **Varsayımlar:** Türkçe arayüz; tek kullanıcı tipi, giriş/hesap yok; veri günlük değil yarış sonrası güncellenir.

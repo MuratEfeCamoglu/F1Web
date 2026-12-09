@@ -1,8 +1,5 @@
-fastf1>=3.4
+requests>=2.32
 pandas>=2.2
 numpy>=1.26
 scikit-learn>=1.5
-requests>=2.32
-python-dotenv>=1.0
 pytest>=8.0
-pytest-playwright>=0.5

@@ -7,10 +7,10 @@ Planı takip eder, görev dağıtır, sonuçları denetler, commit/push yapar, `
 | Rol | Model | Görev | Dosya sahipliği |
 |---|---|---|---|
 | Architect | Opus | Mimari/veri modeli değişikliği, zor hata analizi | `ISKELET.md` |
-| Backend/Data | Sonnet | fetch, analyze, periods, build + unit test | `pipeline/` (model.py hariç), `tests/test_analyze.py`, `tests/test_periods.py` |
+| Backend/Data | Sonnet | fetch, analyze, periods, build + unit test | `pipeline/` (model.py hariç), `tests/test_transform.py`, `tests/fixtures/` |
 | ML | Opus | Özellikler, model, değerlendirme | `pipeline/model.py`, `tests/test_model.py` |
 | Frontend/UI | Sonnet | Sayfaları tasarıma göre kodla | `web/` (data/ hariç) |
-| Test/Debug | Haiku | Playwright smoke, test çalıştır, basit fix | `tests/e2e/` |
+| Test/Debug | Haiku | Playwright smoke, test çalıştır, basit fix | `tests/e2e/smoke.mjs` |
 | Code Review | Opus | Kritik diff incelemesi (pipeline + güvenlik) | salt okuma |
 | Docs | Haiku | Doküman küçük güncellemeleri | `*.md` |
 
@@ -28,7 +28,7 @@ Model seçilemiyorsa mevcut model kullanılır ve raporda belirtilir. Kullanılm
 - Onay gerekli: ücretli servis/API, production dağıtımı, yeni ağ host izni, force-push, `design/` dosyasını değiştirmek (yasak sayılır), yeni ağır bağımlılık.
 
 ## Yasaklar
-- `design/f1-design.html` düzenlemek.
+- `design/pitwall.html` düzenlemek.
 - API anahtarı/gizli bilgiyi koda yazmak.
 - Erişilemeyen servisi çalışıyor göstermek; sahte veriyi gerçek sunmak.
 - Test geçmeden işi "bitti" saymak; test atlamak/devre dışı bırakmak.
