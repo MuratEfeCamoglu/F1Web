@@ -63,8 +63,9 @@ def build_predictions(seasons: dict[int, dict]) -> dict[int, dict]:
     out = {y: {"model": "GradientBoostingRegressor", "features": FEATURES, "races": {}, "_m": [], "_b": []} for y in seasons}
     for race_id in range(MIN_TRAIN_RACES, df["race"].max() + 1):
         train, race = df[df["race"] < race_id], df[df["race"] == race_id]
-        model = GradientBoostingRegressor(n_estimators=150, max_depth=3, learning_rate=0.05, random_state=0)
-        model.fit(train[FEATURES], train["order"])
+        train = train[train["pos"].notna()]  # DNFs are noise for the finishing-position target
+        model = GradientBoostingRegressor(n_estimators=100, max_depth=2, learning_rate=0.05, subsample=0.8, random_state=0)
+        model.fit(train[FEATURES], train["pos"])
         pred = _rank(model.predict(race[FEATURES]))
         y, rnd = int(race["year"].iloc[0]), int(race["round"].iloc[0])
         summary = _race_summary(race, pred)
