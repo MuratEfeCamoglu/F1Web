@@ -127,6 +127,7 @@ def build_year(y: int, meta: dict, mini: bool = False) -> tuple[dict, int]:
         laps = get_json(f"{O}/laps?session_key={k}")
         stints = get_json(f"{O}/stints?session_key={k}")
         pits = get_json(f"{O}/pit?session_key={k}")
+        rc = get_json(f"{O}/race_control?session_key={k}")
         for c, col in T.team_colors(jr, drivers).items():
             colors.setdefault(c, col)
         if not laps:
@@ -134,7 +135,7 @@ def build_year(y: int, meta: dict, mini: bool = False) -> tuple[dict, int]:
         fl = T.fastest_lap(laps)
         outline = T.track_outline(lap_loc(k, fl), fl) if fl else None
         ms = mini_sectors(k, drivers, laps, outline) if mini and outline else None
-        write(OUT / str(y) / f"race_{rd}.json", T.race(rd, jr, drivers, laps, stints, pits, outline, ms))
+        write(OUT / str(y) / f"race_{rd}.json", T.race(rd, jr, drivers, laps, stints, pits, outline, ms, rc))
         details += 1
         print(f"{y} R{rd} ok", flush=True)
     sprints = jolpica_results(y, "sprint", "SprintResults")

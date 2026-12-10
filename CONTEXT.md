@@ -36,3 +36,9 @@
 - **Pilotlar:** seçili pilot = tam genişlik hero (dev portre, numara, 6 istatistik); altında sezon formu.
 - **Pistler:** sektör renklendirme kalktı. Referans turun hız profilinden viraj (V, hız çukuru ≥%8 vmax) ve düzlük (D) blokları (`outline.seg`). Her pilotun en hızlı turu OpenF1 `location` ile bloklara bölünür (`race.mini.t[KOD]`, blok süreleri toplamı = tur). UI: harita blok blok renkli, Virajlar/Düzlükler listesi (km/h A/B, Δ, skor), üzerine gelince haritada vurgu. ±0.1 sn gürültü → "yaklaşık" notu.
 - Mini veri yalnız son sezon (2026: 21/23). R6 Monaco: konum yok; R11 Budapeşte: konum akışı donuk (>%20 hareketsiz) → reddedildi, UI sektör listesine düşer.
+
+## v5 (2026-12-10) – açık "poster" tema + yarış olayları
+- Tema: krem zemin #f2f1ea, koyu zeytin metin #23251d, vurgu #d2ff00 (kullanıcı isteğiyle tasarımın koyu :root belirteçleri değişti). Fontlar: Inter Tight (başlık), DM Serif Display (ad/eyebrow), Permanent Marker (fırça yazı). Zeminde topografik kontur deseni.
+- Pilot: büyük kesik portre (`c_fit,h_1400`), serif ad + ağır soyad, fırça `#numara`.
+- Yarış olayları: `pipeline/transform.race_events` (OpenF1 `race_control`) → yarış JSON'unda `ev {sc,vsc,red,yellow,inc,dnf}`. Tur grafiklerinde bant (SC/VSC/kırmızı/sarı), ✕ DNF, ! olay, P pit işareti + açıklama.
+- Puan durumu: "Şampiyonanın hikâyesi" – lider bloğu, özet kartları, büyük kümülatif grafik + liderlik değişimi çizgileri.

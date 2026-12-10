@@ -68,7 +68,7 @@ async function fetchJSON(url){
 const SEASON={},PRED={};
 function normalizeSeason(raw){
   const tracks=Object.fromEntries((raw.tracks||[]).map(t=>[t.id,{...t,code:shortOf(t.gp)}]));
-  const teams=(raw.teams||[]).map(t=>({...t,short:shortOf(t.name),car:t.car??DASH,principal:t.principal??DASH,tech:t.tech??DASH}));
+  const teams=(raw.teams||[]).map(t=>({...t,color:t.color&&luminance(t.color)>.45?mix(t.color,'#23251d',.62):t.color,short:shortOf(t.name),car:t.car??DASH,principal:t.principal??DASH,tech:t.tech??DASH}));
   const races=(raw.races||[]).slice().sort((a,b)=>a.round-b.round).map(r=>{
     const cancelled=!!r.cancelled,results=r.results||[],pending=!cancelled&&!results.length;
     return{...r,cancelled,pending,off:cancelled||pending,results,track:tracks[r.track_id]||{id:r.track_id,gp:r.track_id,circuit:r.track_id,cc:'',laps:0,km:null,code:shortOf(r.track_id)},date:new Date(r.date+'T12:00:00')};
@@ -155,7 +155,7 @@ function getDetail(y,round){
   const fastest=raw.fastest?{code:raw.fastest.code,best:raw.fastest.t}:fin.length?(m=>({code:m.code,best:m.best}))(fin.reduce((m,x)=>x.best<m.best?x:m)):{code:null,best:NaN};
   const sp=rows.map(r=>r.speed).filter(isFinite);
   const vmin=sp.length?Math.floor(Math.min(...sp)/10)*10-10:280,vmax=sp.length?Math.ceil(Math.max(...sp)/10)*10+10:360;
-  return c.merged={y,round,rc,t,rows,fastest,outline:raw.outline||null,mini:raw.mini||null,lapsRef,vmin,vmax,anyFallback:rows.some(r=>r.pitStops.some(p=>p.fb))};
+  return c.merged={y,round,rc,t,rows,fastest,outline:raw.outline||null,mini:raw.mini||null,ev:raw.ev||null,lapsRef,vmin,vmax,anyFallback:rows.some(r=>r.pitStops.some(p=>p.fb))};
 }
 
 /* ---- ML tahmini: predictions.json (walk-forward, backend üretir) ---- */
@@ -194,7 +194,7 @@ function outlineSegs(o){
   const P=o.pts,[i1,i2]=o.s;
   return[P.slice(0,i1+1),P.slice(i1,i2+1),P.slice(i2).concat([P[0]])];
 }
-function outlineSVG(o,{colors=['#c8f04a','#c8f04a','#c8f04a'],label,cls='',labels,car}={}){
+function outlineSVG(o,{colors=['#23251d','#23251d','#23251d'],label,cls='',labels,car}={}){
   const pad=60,vb=`${-pad} ${-pad} ${o.w+pad*2} ${o.h+pad*2}`,pts=a=>a.map(p=>p.join(',')).join(' ');
   const segs=outlineSegs(o);
   const svg=S('svg',{class:'track-svg track-real '+cls,viewBox:vb,role:label?'img':null,'aria-label':label||null,'aria-hidden':label?null:'true'},
@@ -408,6 +408,36 @@ function selectField(id,label,opts,value,onChange){
    ========================================================= */
 const RO=new ResizeObserver(entries=>{for(const e of entries){const el=e.target,w=Math.round(e.contentRect.width);if(el._redraw&&w>0&&w!==el._w){el._w=w;el._redraw(false)}}});
 
+/* yarış olayları (OpenF1 race_control): grafik bantları + tur açıklaması */
+const EV_WHY={Accident:'kaza',Collision:'çarpışma','Collision damage':'çarpışma hasarı',Retired:'çekildi',Engine:'motor',Gearbox:'şanzıman',Hydraulics:'hidrolik',Brakes:'fren',Disqualified:'diskalifiye','Did not start':'start almadı',Withdrew:'çekildi','Power unit':'güç ünitesi'};
+const evWhy=w=>EV_WHY[w]||w;
+const inSpan=(sp,l)=>sp.some(([a,b])=>l>=a&&l<=b);
+function evDecor(ev,{incidents=true}={}){
+  if(!ev)return null;
+  const band=(sp,cls,label)=>sp.map(([a,b])=>({a:a-1,b:b-1,cls,label}));
+  return{bands:[...ev.yellow.filter(l=>!inSpan(ev.sc,l)&&!inSpan(ev.vsc,l)&&!inSpan(ev.red,l)).map(l=>({a:l-1,b:l-1,cls:'ev-y'})),
+      ...band(ev.vsc,'ev-vsc','VSC'),...band(ev.sc,'ev-sc','GÜVENLİK ARACI'),...band(ev.red,'ev-red','KIRMIZI BAYRAK')],
+    marks:[...ev.dnf.map(d=>({i:d.lap-1,cls:'ev-dnf',label:'✕ '+d.code})),...(incidents?ev.inc.filter(x=>x.lap>1).map(x=>({i:x.lap-1,cls:'ev-inc',label:'!'})):[])]};
+}
+function evText(ev,lap,pitters=[]){
+  const out=[];
+  if(ev){
+    if(inSpan(ev.red,lap))out.push('Kırmızı bayrak');
+    if(inSpan(ev.sc,lap))out.push('Güvenlik aracı (yavaş tur)');
+    if(inSpan(ev.vsc,lap))out.push('Sanal güvenlik aracı (VSC)');
+    if(ev.yellow.includes(lap)&&!inSpan(ev.sc,lap)&&!inSpan(ev.vsc,lap))out.push('Sarı bayrak');
+    ev.dnf.filter(d=>d.lap===lap).forEach(d=>out.push(`✕ ${d.code} yarış dışı (${evWhy(d.why)})`));
+    ev.inc.filter(x=>x.lap===lap).forEach(x=>out.push(`! Olay${x.turn?' · '+x.turn+'. viraj':''}: ${x.cars.join(', ')}${x.why?' – '+x.why:''}`));
+  }
+  if(pitters.length)out.push('P Pit stop: '+pitters.join(', '));
+  return out.length?out.join('\n'):null;
+}
+function evLegend(ev){
+  if(!ev)return h('p',{class:'note'},'Bu yarış için bayrak / güvenlik aracı verisi yok.');
+  const it=(cls,txt)=>h('span',{class:'ev-key '+cls},h('i'),txt);
+  return h('div',{class:'ev-legend','aria-label':'Grafik işaretleri'},it('ev-sc','Güvenlik aracı'),it('ev-vsc','VSC'),it('ev-red','Kırmızı bayrak'),it('ev-y','Sarı bayrak'),
+    it('ev-pit','P = pit turu'),it('ev-dnf','✕ yarış dışı'),it('ev-inc','! olay (hakem notu)'),h('small',null,'Yavaş turların nedeni için tura gelin.'));
+}
 function lineChart(host,opt){
   host.classList.add('chart');host.tabIndex=0;host.setAttribute('role','img');
   host.setAttribute('aria-label',(opt.aria||'Çizgi grafik')+'. Değerleri okumak için sol ve sağ ok tuşlarını kullanın.');
@@ -432,6 +462,12 @@ function lineChart(host,opt){
     const step=Math.max(1,Math.ceil(n/Math.max(2,Math.floor(iw/52))));
     for(let i=0;i<n;i+=step)ax.append(S('text',{x:X(i),y:H-8,'text-anchor':'middle'},opt.x[i]));
     svg.append(g,ax);
+    if(opt.events){const{bands=[],marks=[]}=opt.events,eg=S('g',{class:'ev-layer'});
+      bands.forEach(b=>{const x1=Math.max(m.l,X(b.a)-stepW/2),x2=Math.min(W-m.r,X(b.b)+stepW/2);
+        eg.append(S('rect',{class:'ev-band '+b.cls,x:x1,y:m.t,width:Math.max(2,x2-x1),height:ih}));
+        if(b.label&&x2-x1>=8)eg.append(S('text',{class:'ev-label '+b.cls,x:x1+4,y:m.t+12},b.label))});
+      marks.forEach(k=>{const x=X(k.i);eg.append(S('line',{class:'ev-mark '+k.cls,x1:x,x2:x,y1:m.t,y2:m.t+ih}),S('text',{class:'ev-tag '+k.cls,x,y:m.t+ih-6,'text-anchor':'middle'},k.label))});
+      svg.insertBefore(eg,g)}
     ser.forEach((s,si)=>{
       let d='',pen=false;
       s.values.forEach((v,i)=>{if(v==null||!isFinite(v)){pen=false;return}d+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1);pen=true});
@@ -440,6 +476,8 @@ function lineChart(host,opt){
       const p=S('path',{d,class:'line'+(animDraw?' draw':anim?' fade':'')+(opt.highlight&&opt.highlight!==s.key?' dim':''),stroke:s.color,'stroke-width':s.width||2,'stroke-dasharray':s.dash||null,pathLength:animDraw?1:null});
       if(animDraw||anim)p.style.animationDelay=Math.min(si*35,500)+'ms';
       svg.append(p);
+      (s.pits||[]).forEach(i=>{const j=[i-1,i+1,i].find(k=>s.values[k]!=null&&isFinite(s.values[k]));if(j==null)return;
+        svg.append(S('g',{class:'pit-mark'},S('circle',{cx:X(i),cy:Y(s.values[j]),r:7,fill:s.color}),S('text',{x:X(i),y:Y(s.values[j])+3.5,'text-anchor':'middle'},'P')))});
     });
     const cur=S('line',{class:'cursor',y1:m.t,y2:m.t+ih,x1:-10,x2:-10,visibility:'hidden'});
     const dots=S('g');svg.append(cur,dots);
@@ -515,7 +553,7 @@ function gauge(value,color,min=280,max=360,who){
   svg.append(S('path',{class:'g-track',d:'M20 100 A80 80 0 0 1 180 100'}));
   const val=S('path',{class:'g-val',d:'M20 100 A80 80 0 0 1 180 100',stroke:color,'stroke-dasharray':C,'stroke-dashoffset':C});
   svg.append(val);
-  for(let k=0;k<=8;k++){const a=Math.PI*(1-k/8),x1=100+Math.cos(a)*92,y1=100-Math.sin(a)*92,x2=100+Math.cos(a)*98,y2=100-Math.sin(a)*98;svg.append(S('line',{x1,y1,x2,y2,stroke:'#3b414b','stroke-width':1.5}))}
+  for(let k=0;k<=8;k++){const a=Math.PI*(1-k/8),x1=100+Math.cos(a)*92,y1=100-Math.sin(a)*92,x2=100+Math.cos(a)*98,y2=100-Math.sin(a)*98;svg.append(S('line',{x1,y1,x2,y2,stroke:'#bdbbab','stroke-width':1.5}))}
   const go=()=>val.setAttribute('stroke-dashoffset',C*(1-frac));
   if(reduced())go();else requestAnimationFrame(()=>requestAnimationFrame(go));
   return h('div',{class:'gauge',role:'img','aria-label':`${who}: ${value.toFixed(1)} km/s`},svg,
@@ -523,7 +561,7 @@ function gauge(value,color,min=280,max=360,who){
     h('div',{class:'gauge-who',style:'color:'+color},who));
 }
 
-function heatColor(pos){const t=1-(pos-1)/19;return mix('#c8f04a','#121418',.12+t*.88)}
+function heatColor(pos){const t=1-(pos-1)/19;return mix('#b8e000','#eceae0',.08+t*.92)}
 
 /* =========================================================
    Uygulama durumu & yönlendirme
@@ -699,9 +737,9 @@ V.drivers={
       h('section',{class:'spotlight is-hero',style:'--team:'+t.color,'aria-label':d.name+' profili'},
         h('span',{class:'sp-num','aria-hidden':'true'},d.num),
         h('span',{class:'sp-word','aria-hidden':'true'},ln.join(' ')||fn),
-        h('div',{class:'sp-photo'},imgOr(d.img&&d.img.replace('w_320','w_1100'),{class:'sp-img',alt:d.name+' portresi'},()=>h('span',{class:'sp-fb','aria-hidden':'true'},d.code))),
+        h('div',{class:'sp-photo'},imgOr(d.img&&d.img.replace('c_lfill,w_320','c_fit,h_1400'),{class:'sp-img',alt:d.name+' portresi'},()=>h('span',{class:'sp-fb','aria-hidden':'true'},d.code))),
         h('div',{class:'sp-info'},
-          h('p',{class:'scribble','aria-hidden':'true'},'Pilot profili'),
+          h('span',{class:'scribble sp-script','aria-hidden':'true'},'#'+d.num),
           h('p',{class:'eyebrow'},`#${d.num} · ${d.cc} · ${YEAR}`),
           h('h2',{class:'sp-name'},h('span',null,fn),h('b',null,ln.join(' ')||fn)),
           h('p',{class:'ph-team'},monogram(t,'sm'),t.name,t.car!==DASH?' · '+t.car:''),
@@ -825,11 +863,11 @@ V.tracks={
       stintRows:rs.map(r=>({label:r.code,color:t.color,stints:r.stints,dnfLap:r.dnf?r.dnfLap:null})),pits:rs.flatMap(r=>r.pitStops.map(p=>({...p,who:r.code}))),
       finish:rs.map(finTxt).join(' / ')||DASH,grid:rs.map(r=>r.grid??DASH).join(' / ')||DASH};
   },
-  pair(){const det=this.det();if(!det)return null;const A=this.ent(det,'A'),B=this.ent(det,'B');B.plotColor=B.color===A.color?'#eceef1':B.color;A.plotColor=A.color;return{det,A,B}},
+  pair(){const det=this.det();if(!det)return null;const A=this.ent(det,'A'),B=this.ent(det,'B');B.plotColor=B.color===A.color?'#23251d':B.color;A.plotColor=A.color;return{det,A,B}},
   hero(body){
     const t=trackById(this.S.track),rd=this.roundOf(t.id),rc=getSeason(YEAR).races[rd-1],det=getDetail(YEAR,rd);
     body.append(h('div',{class:'track-hero is-big'},
-      h('div',{class:'th-map'},det&&det.outline?outlineSVG(det.outline,{label:t.circuit+' pist çizgisi (en hızlı tur, OpenF1 konum verisi)',colors:['#c8f04a','#8fd0ff','#ff8a5c'],labels:['S1','S2','S3'],cls:'draw',car:true}):trackSVG(t.id,{animate:true,label:t.circuit+' pist şeması (sade, ölçeksiz)'})),
+      h('div',{class:'th-map'},det&&det.outline?outlineSVG(det.outline,{label:t.circuit+' pist çizgisi (en hızlı tur, OpenF1 konum verisi)',colors:['#23251d','#2a72c8','#e0602b'],labels:['S1','S2','S3'],cls:'draw',car:true}):trackSVG(t.id,{animate:true,label:t.circuit+' pist şeması (sade, ölçeksiz)'})),
       h('div',{class:'th-info'},
         h('p',{class:'eyebrow'},`${YEAR} · R${String(rd).padStart(2,'0')} · ${fmtDate(rc.date)}${rc.cancelled?' · İPTAL':rc.pending?' · HENÜZ YAPILMADI':''}`),
         h('h3',null,t.gp+' GP'),h('p',{style:'color:var(--c-text-2)'},t.circuit+' · '+t.cc),
@@ -841,7 +879,7 @@ V.tracks={
   },
   mapCmp(body){
     const p=this.pair();if(!p)return 'empty';const{det,A,B}=p;
-    const NEU='#3b414b',trapN=['I1 (S1 hız noktası)','I2 (S2 hız noktası)','Hız tuzağı'];
+    const NEU='#bdbbab',trapN=['I1 (S1 hız noktası)','I2 (S2 hız noktası)','Hız tuzağı'];
     const traps=h('ul',{class:'trap-list','aria-label':'Hız noktaları'},[0,1,2].map(k=>{const a=A.traps[k],b=B.traps[k],d=a-b;
       return h('li',null,h('span',null,trapN[k]),h('span',{class:'num'},(isFinite(a)?a:DASH)+' / '+(isFinite(b)?b:DASH)+' km/s'),h('span',{class:isFinite(d)?deltaClass(d,false):'delta delta-flat'},isFinite(d)?fmtSigned(d,0,''):DASH))}));
     const chip=(e,tag)=>h('span',{class:'map-chip',style:'--team:'+e.plotColor},h('i'),tag+' · '+e.label);
@@ -896,10 +934,12 @@ V.tracks={
   },
   laps(body){
     const p=this.pair();if(!p)return 'empty';const{det,A,B}=p;
-    const host=h('div');body.append(host,legend([{name:'A · '+A.label,color:A.plotColor},{name:'B · '+B.label,color:B.plotColor,dash:true}]));
-    lineChart(host,{aria:`${A.label} ve ${B.label} tur süresi grafiği`,height:280,x:det.lapsRef.map((_,i)=>String(i+1)),xTitle:i=>'Tur '+(i+1),
-      series:[{key:'A',name:A.label,color:A.plotColor,values:A.laps,width:2.2},{key:'B',name:B.label,color:B.plotColor,values:B.laps,dash:'6 4',width:2.2}],
-      yFmt:fmtLapShort,tipFmt:fmtLap,tipExtra:i=>{const a=A.laps[i],b=B.laps[i];return a!=null&&b!=null?'Δ A−B '+fmtSigned(a-b):null}});
+    const host=h('div');body.append(host,legend([{name:'A · '+A.label,color:A.plotColor},{name:'B · '+B.label,color:B.plotColor,dash:true}]),evLegend(det.ev));
+    const pl=e=>[...new Set(e.pits.map(p=>p.lap-1))];
+    lineChart(host,{aria:`${A.label} ve ${B.label} tur süresi grafiği`,height:360,events:evDecor(det.ev),x:det.lapsRef.map((_,i)=>String(i+1)),xTitle:i=>'Tur '+(i+1),
+      series:[{key:'A',name:A.label,color:A.plotColor,values:A.laps,width:2.2,pits:pl(A)},{key:'B',name:B.label,color:B.plotColor,values:B.laps,dash:'6 4',width:2.2,pits:pl(B)}],
+      yFmt:fmtLapShort,tipFmt:fmtLap,tipExtra:i=>{const a=A.laps[i],b=B.laps[i];
+        return [a!=null&&b!=null?'Δ A−B '+fmtSigned(a-b):null,evText(det.ev,i+1,[...A.pits,...B.pits].filter(p=>p.lap===i+1).map(p=>p.who))].filter(Boolean).join('\n')||null}});
   },
   sectors(body){
     const p=this.pair();if(!p)return 'empty';const{A,B}=p;
@@ -944,10 +984,9 @@ V.standings={
       onChange:k=>{S_.kind=k;this.tabpanel.setAttribute('aria-labelledby',k==='driver'?'tab-drv':'tab-team');this.renderAll()}});
     this.periodWrap=h('div',{style:'display:flex;flex-wrap:wrap;gap:10px;align-items:center'},h('span',{class:'field-label'},'Dönem'));
     this.tabpanel=h('div',{class:'dash',id:'stand-panel',role:'tabpanel','aria-labelledby':'tab-drv'},
-      panel('st-table',{title:'Puan tablosu',sub:'Dönem sonu itibarıyla',cls:'lg-6',empty:'Bu dönem için puan verisi yok',render:b=>this.table(b)}),
-      h('div',{class:'lg-6',style:'display:grid;gap:16px;align-content:start;min-width:0'},
-        panel('st-cum',{title:'Kümülatif puan',sub:'İlk 6 · seçili dönem vurgulu',empty:'Bu dönem için veri yok',render:b=>this.cum(b)}),
-        panel('st-per',{title:'Dönem puanları',sub:'Seçili dönemde kazanılan puan',empty:'Bu dönem için veri yok',render:b=>this.per(b)})));
+      panel('st-cum',{title:'Şampiyonanın hikâyesi',sub:'Kümülatif puan · ilk 6 · liderlik değişimleri işaretli',cls:'lg-12 st-story',empty:'Bu dönem için veri yok',render:b=>this.cum(b)}),
+      panel('st-table',{title:'Puan tablosu',sub:'Dönem sonu itibarıyla',cls:'lg-7',empty:'Bu dönem için puan verisi yok',render:b=>this.table(b)}),
+      panel('st-per',{title:'Dönem puanları',sub:'Seçili dönemde kazanılan puan',cls:'lg-5',empty:'Bu dönem için veri yok',render:b=>this.per(b)}));
     root.append(viewHead('standings-h','Şampiyona','Puan Durumu','Tamamlanan yarışlar dört döneme (D1–D4) ayrılır. Tablo, seçilen dönemin sonundaki durumu gösterir.'),
       h('div',{class:'standings-controls'},this.tabs,this.periodWrap),
       this.tabpanel);
@@ -989,8 +1028,27 @@ V.standings={
     const seen={};
     const series=top.map(o=>{const t=isD?teamById(drvByCode(o.id).team):teamById(o.id);const dash=isD&&seen[t.id]?'6 4':null;seen[t.id]=1;
       return{key:o.id,name:isD?o.id:t.short,color:t.color,dash,values:cumulative(YEAR,S_.kind,o.id)}});
-    const host=h('div');body.append(host,legend(series.map(s=>({name:s.name,color:s.color,dash:!!s.dash}))));
-    lineChart(host,{aria:'Kümülatif puan grafiği',height:250,ml:46,x:sn.races.map(r=>r.track.code),xTitle:i=>`R${i+1} · ${sn.races[i].track.gp}`,series,yFmt:v=>Math.round(v),tipFmt:v=>v+' p',tipSort:'desc',yMin:0,band:[ps[0]-1,ps[ps.length-1]-1],bandLabel:'D'+p});
+    const upto=ps[ps.length-1],end=standings(YEAR,S_.kind,upto),start=ps[0]>1?standings(YEAR,S_.kind,ps[0]-1):null;
+    const nm=id=>isD?drvByCode(id).name:teamById(id).name,col=id=>isD?teamById(drvByCode(id).team).color:teamById(id).color;
+    // liderlik değişimleri: her yarış sonrası lider
+    const ids=end.map(o=>o.id),cums=Object.fromEntries(ids.map(id=>[id,cumulative(YEAR,S_.kind,id)]));
+    const marks=[];let lead=null,changes=0;
+    sn.races.slice(0,upto).forEach((rc,i)=>{if(rc.off)return;const L=ids.reduce((a,b)=>(cums[b][i]??0)>(cums[a][i]??0)?b:a);
+      if(L!==lead){if(lead)changes++;marks.push({i,cls:'ev-lead',label:(isD?L:teamById(L).short),id:L});lead=L}});
+    const [p1,p2]=end,per=ids.map(id=>({id,v:(p1&&cums[id][upto-1]||0)-(start?(cums[id][ps[0]-2]||0):0)})).sort((a,b)=>b.v-a.v)[0];
+    const climb=start?end.map(o=>({o,d:start.find(x=>x.id===o.id).pos-o.pos})).sort((a,b)=>b.d-a.d)[0]:null;
+    const card=(k,big,txt,id)=>h('div',{class:'story-card',style:'--team:'+(id?col(id):'var(--c-ink)')},h('small',null,k),h('b',null,big),h('p',null,txt));
+    body.append(h('div',{class:'story'},
+      h('div',{class:'story-lead',style:'--team:'+col(p1.id)},
+        h('span',{class:'scribble','aria-hidden':'true'},'D'+p+' sonu lider'),
+        h('h3',null,...(n=>{const k=isD?n.lastIndexOf(' '):-1;return[h('span',null,k>0?n.slice(0,k):''),h('b',null,k>0?n.slice(k+1):n)]})(nm(p1.id))),
+        h('p',null,`${p1.pts} puan · ${p2?`${nm(p2.id)} karşısında ${p1.pts-p2.pts>0?'+'+(p1.pts-p2.pts):'eşit'} puan fark`:''} · ${p1.wins} galibiyet`)),
+      h('div',{class:'story-cards'},
+        card('Liderlik',changes?changes+' kez el değiştirdi':'Hiç el değiştirmedi',changes?'Grafikteki dikey çizgiler liderin değiştiği yarışlar.':`${nm(p1.id)} sezon boyunca zirvede.`),
+        per?card('Dönemin en çok puan alanı',nm(per.id),`D${p} içinde ${per.v} puan topladı.`,per.id):null,
+        climb&&climb.d>0?card('En çok yükselen',nm(climb.o.id),`D${p} başından sonuna ${climb.d} sıra yukarı (P${climb.o.pos}).`,climb.o.id):null)));
+    const host=h('div',{class:'chart-xl'});body.append(host,legend(series.map(s=>({name:s.name,color:s.color,dash:!!s.dash}))));
+    lineChart(host,{aria:'Kümülatif puan grafiği',height:460,events:{bands:[],marks},tipExtra:i=>{const m=marks.find(k=>k.i===i);return m?'Yeni lider: '+nm(m.id):null},ml:46,x:sn.races.map(r=>r.track.code),xTitle:i=>`R${i+1} · ${sn.races[i].track.gp}`,series,yFmt:v=>Math.round(v),tipFmt:v=>v+' p',tipSort:'desc',yMin:0,band:[ps[0]-1,ps[ps.length-1]-1],bandLabel:'D'+p});
   },
   per(body){
     const S_=this.S,isD=S_.kind==='driver',p=S_.period,s=getSeason(YEAR),ps=s.periods[p-1];
@@ -1144,7 +1202,7 @@ V.race={
     if(!S_.vis)S_.vis=new Set(det.rows.slice(0,5).map(x=>x.code));
     const seen={};
     const series=det.rows.map(x=>{const t=teamById(x.team);const dash=seen[t.id]?'5 4':null;seen[t.id]=1;
-      return{key:x.code,name:x.code,color:t.color,dash,width:1.8,values:x.laps.map((o,i)=>o&&!o.pit&&i>0?o.t:null),hidden:!S_.vis.has(x.code)}});
+      return{key:x.code,name:x.code,color:t.color,dash,width:1.8,values:x.laps.map((o,i)=>o&&!o.pit&&i>0?o.t:null),pits:x.pitStops.map(p=>p.lap-1),hidden:!S_.vis.has(x.code)}});
     const host=h('div');let chart;
     const chips=h('div',{class:'chip-row',role:'group','aria-label':'Grafikte gösterilecek pilotlar'});
     const sync=()=>{series.forEach(s=>s.hidden=!S_.vis.has(s.key));chips.querySelectorAll('[data-code]').forEach(c=>c.setAttribute('aria-pressed',String(S_.vis.has(c.dataset.code))));chart.redraw()};
@@ -1153,13 +1211,14 @@ V.race={
       h('button',{type:'button',class:'chip chip-ctrl',onclick:()=>{S_.vis=new Set(det.rows.map(x=>x.code));sync()}},'Tümü'),
       h('button',{type:'button',class:'chip chip-ctrl',onclick:()=>{S_.vis=new Set();sync()}},'Temizle'),
       ...det.rows.map(x=>h('button',{type:'button',class:'chip','data-code':x.code,style:'--team:'+teamById(x.team).color,'aria-pressed':String(S_.vis.has(x.code)),onclick:()=>{S_.vis.has(x.code)?S_.vis.delete(x.code):S_.vis.add(x.code);sync()}},h('i'),x.code)));
-    body.append(chips,host,h('p',{class:'note'},'Aynı takımın ikinci pilotu kesikli çizgiyle gösterilir.'));
-    chart=lineChart(host,{aria:'Tüm pilotların tur süresi grafiği',height:320,x:det.lapsRef.map((_,i)=>String(i+1)),xTitle:i=>'Tur '+(i+1),series,yFmt:fmtLapShort,tipFmt:fmtLap,tipSort:'asc',emptyText:'Grafikte gösterilecek pilot seçin'});
+    body.append(chips,host,evLegend(det.ev),h('p',{class:'note'},'Aynı takımın ikinci pilotu kesikli çizgiyle gösterilir. Pit turları ve 1. tur çizgide yok (doğal olarak yavaş); pit turu P ile işaretli.'));
+    chart=lineChart(host,{aria:'Tüm pilotların tur süresi grafiği',height:420,events:evDecor(det.ev),
+      tipExtra:i=>evText(det.ev,i+1,det.rows.filter(r=>S_.vis.has(r.code)&&r.pitStops.some(p=>p.lap===i+1)).map(r=>r.code)),x:det.lapsRef.map((_,i)=>String(i+1)),xTitle:i=>'Tur '+(i+1),series,yFmt:fmtLapShort,tipFmt:fmtLap,tipSort:'asc',emptyText:'Grafikte gösterilecek pilot seçin'});
   },
   cmp(body){
     const det=this.det();if(!det)return 'empty';const S_=this.S;
     const a=det.rows.find(x=>x.code===S_.A),b=det.rows.find(x=>x.code===S_.B);
-    const ca=teamById(a.team).color,cb0=teamById(b.team).color,cb=cb0===ca?'#eceef1':cb0;
+    const ca=teamById(a.team).color,cb0=teamById(b.team).color,cb=cb0===ca?'#23251d':cb0;
     let ta=0,tb=0;const gap=det.lapsRef.map((_,i)=>{const la=a.laps[i],lb=b.laps[i];if(!la||!lb)return null;ta+=la.t;tb+=lb.t;return ta-tb});
     const pa=avg(a.pitStops.map(p=>p.still)),pb=avg(b.pitStops.map(p=>p.still));
     const host=h('div');
@@ -1169,9 +1228,9 @@ V.race={
         h('div',{class:'kpi'},h('dt',null,'Δ en iyi tur'),h('dd',{class:deltaClass(a.best-b.best)},fmtSigned(a.best-b.best))),
         h('div',{class:'kpi'},h('dt',null,'Δ hız tuzağı'),h('dd',{class:deltaClass(a.speed-b.speed,false)},fmtSigned(a.speed-b.speed,1,''))),
         h('div',{class:'kpi'},h('dt',null,'Δ ort. pit'),h('dd',{class:isFinite(pa-pb)?deltaClass(pa-pb):''},isFinite(pa-pb)?fmtSigned(pa-pb,2):'—'))),
-      host,legend([{name:'Kümülatif fark (negatif = A önde)',color:'#c8f04a'},{name:'Tur farkı A − B',color:ca,dash:true}]));
-    lineChart(host,{aria:`${a.code} ile ${b.code} arasındaki kümülatif süre farkı`,height:240,ml:52,zero:true,x:gap.map((_,i)=>String(i+1)),xTitle:i=>'Tur '+(i+1),
-      series:[{key:'g',name:'Kümülatif',color:'#c8f04a',values:gap,width:2.4},{key:'l',name:'Tur farkı',color:ca,values:det.lapsRef.map((_,i)=>{const la=a.laps[i],lb=b.laps[i];return la&&lb&&!la.pit&&!lb.pit&&i>0?la.t-lb.t:null}),width:1.4,dash:'3 3'}],
+      host,legend([{name:'Kümülatif fark (negatif = A önde)',color:'#23251d'},{name:'Tur farkı A − B',color:ca,dash:true}]));
+    lineChart(host,{aria:`${a.code} ile ${b.code} arasındaki kümülatif süre farkı`,height:320,ml:52,zero:true,events:evDecor(det.ev,{incidents:false}),tipExtra:i=>evText(det.ev,i+1,[a,b].filter(r=>r.pitStops.some(p=>p.lap===i+1)).map(r=>r.code)),x:gap.map((_,i)=>String(i+1)),xTitle:i=>'Tur '+(i+1),
+      series:[{key:'g',name:'Kümülatif',color:'#23251d',values:gap,width:2.4},{key:'l',name:'Tur farkı',color:ca,values:det.lapsRef.map((_,i)=>{const la=a.laps[i],lb=b.laps[i];return la&&lb&&!la.pit&&!lb.pit&&i>0?la.t-lb.t:null}),width:1.4,dash:'3 3'}],
       yFmt:v=>(v>0?'+':'')+v.toFixed(1)+'s',tipFmt:v=>fmtSigned(v)});
   },
   stints(body){

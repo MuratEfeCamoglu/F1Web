@@ -297,7 +297,8 @@ def mini_times(loc: list[dict], lap: dict, outline: dict) -> list[float] | None:
 
 
 def race(rd: int, jrace: dict, drivers: list[dict], laps: list[dict], stints: list[dict],
-         pits: list[dict], outline: dict | None = None, mini: dict | None = None) -> dict:
+         pits: list[dict], outline: dict | None = None, mini: dict | None = None,
+         rc: list[dict] | None = None) -> dict:
     """Tek yarış detayı; satırlar Jolpica sonuç sırasıyla."""
     results = jrace["Results"]
     n_laps = max(int(r["laps"]) for r in results)
@@ -353,7 +354,7 @@ def race(rd: int, jrace: dict, drivers: list[dict], laps: list[dict], stints: li
     bests = [(x["best"], x["code"]) for x in rows if x["best"]]
     fast = min(bests, default=None)
     return {"round": rd, "fastest": {"code": fast[1], "t": fast[0]} if fast else None, "rows": rows,
-            "outline": outline, "mini": mini}
+            "outline": outline, "mini": mini, "ev": race_events(rc, results, n_laps) if rc is not None else None}
 
 
 def _dname(d: dict) -> str:
@@ -409,3 +410,47 @@ def team_history(parts: list[dict], c_champs: dict[int, str], d_champs: dict[int
             "names": sorted(names, key=lambda n: (n["from"], n["to"])), "titles": sorted(titles, key=lambda t: t["y"]), "dTitles": sorted(dt, key=lambda t: t["y"]),
             "winners": sorted(win_by.values(), key=lambda w: (-w["n"], w["from"])),
             "drivers": list(drv.values())}
+
+
+_INC = re.compile(r"^(?:TURN (\d+) )?INCIDENT INVOLVING CARS? (.+?) NOTED(?: - (.+))?$")
+
+
+def race_events(rc: list[dict], results: list[dict], n_laps: int) -> dict:
+    """Yarış kontrol mesajlarından tur bazlı olaylar: SC/VSC/kırmızı bayrak aralıkları, sarı bayrak turları, olaylar, DNF'ler."""
+    rc = sorted((m for m in rc if m.get("lap_number")), key=lambda m: m["date"])
+    spans: dict[str, list[list[int]]] = {"sc": [], "vsc": [], "red": []}
+    open_: dict[str, int] = {}
+
+    def start(k: str, lap: int) -> None:
+        open_.setdefault(k, lap)
+
+    def end(k: str, lap: int) -> None:
+        if k in open_:
+            spans[k].append([open_.pop(k), lap])
+
+    yellow: set[int] = set()
+    inc = []
+    for m in rc:
+        msg, lap, flag = m["message"].upper(), m["lap_number"], m.get("flag")
+        if m["category"] == "SafetyCar":
+            vsc = "VSC" in msg or "VIRTUAL" in msg
+            k = "vsc" if vsc else "sc"
+            if "DEPLOYED" in msg:
+                start(k, lap)
+            elif "ENDING" in msg or "IN THIS LAP" in msg:
+                end(k, lap)
+        elif flag == "RED":
+            start("red", lap)
+        elif flag == "GREEN" and "red" in open_:
+            end("red", lap)
+        elif flag in ("YELLOW", "DOUBLE YELLOW"):
+            yellow.add(lap)
+        elif (g := _INC.match(msg)) and not msg.startswith("FIA"):
+            cars = re.findall(r"\(([A-Z]{3})\)", g.group(2))
+            inc.append({"lap": lap, "turn": int(g.group(1)) if g.group(1) else None, "cars": cars,
+                        "why": (g.group(3) or "").capitalize() or None})
+    for k in list(open_):
+        end(k, n_laps)
+    dnf = [{"lap": int(r["laps"]) or 1, "code": r["Driver"].get("code"), "why": r["status"]}
+           for r in results if is_dnf(r["status"])]
+    return {**spans, "yellow": sorted(yellow), "inc": inc, "dnf": dnf}

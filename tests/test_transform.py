@@ -185,3 +185,20 @@ def test_team_history():
     assert h["winners"][0] == {"name": "Lewis Hamilton", "n": 2, "from": 2014, "to": 2015}
     assert h["drivers"] == ["Jenson Button", "Lewis Hamilton"]
     assert T._year_runs([1954, 1955, 2010, 2011, 2013]) == [(1954, 1955), (2010, 2011), (2013, 2013)]
+
+
+def test_race_events():
+    m = lambda lap, cat, msg, flag=None, t=0: {"lap_number": lap, "category": cat, "message": msg, "flag": flag, "date": f"2026-01-01T00:{lap:02d}:{t:02d}"}
+    rc = [m(3, "SafetyCar", "SAFETY CAR DEPLOYED"), m(6, "SafetyCar", "SAFETY CAR IN THIS LAP"),
+          m(10, "SafetyCar", "VSC DEPLOYED"), m(11, "SafetyCar", "VSC ENDING"),
+          m(20, "Flag", "RED FLAG", "RED"), m(22, "Flag", "GREEN LIGHT - PIT EXIT OPEN", "GREEN"),
+          m(2, "Flag", "YELLOW IN TRACK SECTOR 4", "YELLOW"),
+          m(3, "Other", "TURN 4 INCIDENT INVOLVING CARS 1 (VER) AND 4 (NOR) NOTED - CAUSING A COLLISION", t=1),
+          m(4, "Other", "FIA STEWARDS: TURN 4 INCIDENT INVOLVING CARS 1 (VER) AND 4 (NOR) UNDER INVESTIGATION"),
+          m(30, "SafetyCar", "SAFETY CAR DEPLOYED")]
+    res = [{"laps": "2", "status": "Accident", "Driver": {"code": "ALB"}}, {"laps": "40", "status": "Finished", "Driver": {"code": "VER"}}]
+    ev = T.race_events(rc, res, 40)
+    assert ev["sc"] == [[3, 6], [30, 40]] and ev["vsc"] == [[10, 11]] and ev["red"] == [[20, 22]]
+    assert ev["yellow"] == [2]
+    assert ev["inc"] == [{"lap": 3, "turn": 4, "cars": ["VER", "NOR"], "why": "Causing a collision"}]
+    assert ev["dnf"] == [{"lap": 2, "code": "ALB", "why": "Accident"}]
