@@ -205,14 +205,14 @@ function outlineSVG(o,{colors=['#c8f04a','#c8f04a','#c8f04a'],label,cls='',label
     labels?segs.map((sg,k)=>{const m=sg[Math.floor(sg.length/2)];return S('g',{class:'trk-lbl'},S('circle',{cx:m[0],cy:m[1],r:46,fill:colors[k]}),S('text',{x:m[0],y:m[1]+16,'text-anchor':'middle'},labels[k]))}):null);
   return svg;
 }
-function miniSVG(o,segs,colors,labels,label){
+function miniSVG(o,segs,colors,labels,label,tips=[]){
   const pad=60,vb=`${-pad} ${-pad} ${o.w+pad*2} ${o.h+pad*2}`,n=o.pts.length,pts=a=>a.map(p=>p.join(',')).join(' ');
   const part=g=>{const a=[];for(let i=g[1];i<=g[2];i++)a.push(o.pts[i%n]);return a};
   return S('svg',{class:'track-svg track-real draw mini-map',viewBox:vb,role:'img','aria-label':label},
     S('polyline',{class:'trk-base',points:pts(o.pts.concat([o.pts[0]])),'stroke-width':54,fill:'none'}),
-    segs.map((g,k)=>S('polyline',{class:'trk-seg mini-seg is-'+g[0],'data-seg':k,points:pts(part(g)),stroke:colors[k],'stroke-width':g[0]==='V'?24:16,fill:'none',pathLength:1,style:`--k:${(k/3).toFixed(2)};color:${colors[k]}`})),
+    segs.map((g,k)=>S('polyline',{class:'trk-seg mini-seg is-'+g[0],'data-seg':k,'data-tip':tips[k]||null,points:pts(part(g)),stroke:colors[k],'stroke-width':g[0]==='V'?24:16,fill:'none',pathLength:1,style:`--k:${(k/3).toFixed(2)};color:${colors[k]}`})),
     S('circle',{class:'trk-start-dot',cx:o.pts[0][0],cy:o.pts[0][1],r:22}),
-    segs.map((g,k)=>{const m=part(g)[Math.floor((g[2]-g[1])/2)];return S('g',{class:'trk-lbl mini-lbl is-'+g[0]},S('circle',{cx:m[0],cy:m[1],r:g[0]==='V'?36:28,fill:colors[k]}),S('text',{x:m[0],y:m[1]+12,'text-anchor':'middle'},labels[k]))}));
+    segs.map((g,k)=>{const m=part(g)[Math.floor((g[2]-g[1])/2)];return S('g',{class:'trk-lbl mini-lbl is-'+g[0],'data-tip':tips[k]||null},S('circle',{cx:m[0],cy:m[1],r:g[0]==='V'?36:28,fill:colors[k]}),S('text',{x:m[0],y:m[1]+12,'text-anchor':'middle'},labels[k]))}));
 }
 /* ---- sade araç silueti ---- */
 function carSVG(t){
@@ -854,7 +854,8 @@ V.tracks={
     const rows=segs.map((g,i)=>{const a=A.mini[i],b=B.mini[i],d=a-b,w=Math.abs(d)<0.005?null:d<0?A:B;
       const kmh=t=>km?g[3]/L*km*1000/t*3.6:NaN;
       return{i,kind:g[0],name:g[0]+(g[0]==='V'?++nV:++nD),a,b,d,w,va:kmh(a),vb:kmh(b)}});
-    const svg=miniSVG(det.outline,segs,rows.map(r=>r.w?r.w.plotColor:NEU),rows.map(r=>r.name),`${det.t.circuit}: viraj ve düzlük bazında ${A.label} ve ${B.label} karşılaştırması`);
+    const tip=r=>`${r.name} · ${r.w?r.w.label+' daha hızlı':'eşit'} (${fmtSigned(r.d)})\n${A.label} ${fmtNum(r.a,3)}s${isFinite(r.va)?' · '+Math.round(r.va)+' km/s':''}\n${B.label} ${fmtNum(r.b,3)}s${isFinite(r.vb)?' · '+Math.round(r.vb)+' km/s':''}`;
+    const svg=miniSVG(det.outline,segs,rows.map(r=>r.w?r.w.plotColor:NEU),rows.map(r=>r.name),`${det.t.circuit}: viraj ve düzlük bazında ${A.label} ve ${B.label} karşılaştırması`,rows.map(tip));
     const hot=(i,on)=>{const el=svg.querySelector(`[data-seg="${i}"]`);if(el)el.classList.toggle('is-hot',on)};
     const maxD=Math.max(0.05,...rows.map(r=>Math.abs(r.d)));
     const list=(kind,title)=>{const rs=rows.filter(r=>r.kind===kind),cA=rs.filter(r=>r.w===A).length,cB=rs.filter(r=>r.w===B).length,dt=sum(rs.map(r=>r.d));
@@ -863,7 +864,7 @@ V.tracks={
           h('span',{class:deltaClass(dt)},fmtSigned(dt))),
         h('ol',{class:'mini-list'},rs.map(r=>h('li',{class:'mini-row',tabindex:'0',style:'--team:'+(r.w?r.w.plotColor:NEU),
             onpointerenter:()=>hot(r.i,true),onpointerleave:()=>hot(r.i,false),onfocus:()=>hot(r.i,true),onblur:()=>hot(r.i,false),
-            'data-tip':`${r.name} · ${r.w?r.w.label+' daha hızlı':'eşit'}\n${A.label} ${fmtNum(r.a,3)}s${isFinite(r.va)?' · '+Math.round(r.va)+' km/s':''}\n${B.label} ${fmtNum(r.b,3)}s${isFinite(r.vb)?' · '+Math.round(r.vb)+' km/s':''}`},
+            'data-tip':tip(r)},
           h('b',null,r.name),
           h('span',{class:'num mini-v'},isFinite(r.va)?`${Math.round(r.va)} / ${Math.round(r.vb)}`:fmtNum(r.a,2)+' / '+fmtNum(r.b,2)),
           h('span',{class:'mini-bar'},h('i',{style:`--w:${(Math.abs(r.d)/maxD*50).toFixed(1)}%;--side:${r.d<0?-1:1}`})),

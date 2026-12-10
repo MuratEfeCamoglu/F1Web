@@ -1024,3 +1024,16 @@ body.no-scroll{overflow:hidden}
 .sc-next-meta dt{font:500 var(--fs-2xs)/1 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--c-text-3)}
 .sc-next-meta dd{margin:3px 0 0;font:700 1rem/1 var(--font-display);color:var(--c-accent)}
 @media (max-width:1024px){.sc-next{display:none}}
+
+/* v4 · büyük pist haritası (karşılaştırma) */
+.mini-wrap{grid-template-columns:1fr}
+.mini-wrap .cmp-map{padding:var(--sp-3)}
+.mini-wrap .cmp-map svg{max-height:min(78vh,820px);height:min(78vh,820px)}
+.mini-wrap .mini-seg,.mini-wrap .mini-lbl{cursor:pointer}
+.mini-wrap .mini-seg:hover{stroke-width:44px;filter:drop-shadow(0 0 18px currentColor)}
+.mini-wrap .cmp-side{display:grid;grid-template-columns:minmax(260px,300px) minmax(0,1fr);gap:var(--sp-4);align-items:start}
+.mini-wrap .cmp-side .trap-list{grid-column:1}
+.mini-wrap .mini-cols{grid-column:2;grid-row:1 / span 2;grid-template-columns:1fr 1fr}
+@media (max-width:1024px){.mini-wrap .cmp-side{grid-template-columns:1fr}.mini-wrap .mini-cols{grid-column:1;grid-row:auto}}
+@media (max-width:768px){.mini-wrap .cmp-map svg{height:auto;max-height:70vh}.mini-wrap .mini-cols{grid-template-columns:1fr}}
+.mini-wrap .cmp-side .kpis{grid-template-columns:1fr}
