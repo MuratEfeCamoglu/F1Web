@@ -548,6 +548,7 @@ V.home={
     this.seasonSeg=segmented({label:'Sezon seç',value:YEAR,items:YEARS.map(y=>({value:y,label:String(y)})),onChange:y=>setYear(y)});
     this.stage=h('div',{class:'sc-stage'});
     this.rail=h('div',{class:'sc-rail',role:'tablist','aria-label':'Takım seç'});
+    this.next=h('aside',{class:'sc-next','aria-label':'Yarış kartı'});
     this.playBtn=h('button',{type:'button',class:'btn btn-icon btn-ghost sc-play','aria-label':'Otomatik geçişi duraklat',onclick:()=>this.toggle()},'❚❚');
     const nav=(d,l,s)=>h('button',{type:'button',class:'btn btn-icon btn-ghost',  'aria-label':l,onclick:()=>{this.go(this.idx+d,d);this.restart()}},s);
     root.append(
@@ -561,7 +562,7 @@ V.home={
           h('h1',{class:'sc-brand',id:'home-h',tabindex:'-1'},'PIT',h('span',null,'WALL')),
           h('p',{class:'sc-tag'},'F1 sezon analizi · telemetri · tahmin'),
           h('div',{class:'sc-season'},this.seasonSeg)),
-        this.stage,
+        this.stage,this.next,
         h('div',{class:'sc-bottom'},
           h('div',{class:'sc-ctrl'},nav(-1,'Önceki takım','‹'),this.playBtn,nav(1,'Sonraki takım','›')),
           this.rail,
@@ -587,8 +588,24 @@ V.home={
     this.list=this.order();this.idx=0;
     this.rail.textContent='';
     this.list.forEach((t,i)=>this.rail.append(h('button',{type:'button',class:'sc-dot',role:'tab',style:'--team:'+t.color,'aria-label':`${t.name}, P${t.st.pos}`,'aria-selected':'false',onclick:()=>{this.go(i,i>=this.idx?1:-1);this.restart()}},h('i'))));
+    this.nextCard();
     const hero=document.getElementById('hero');
     if(hero&&!hero.classList.contains('is-intro')){this.go(0,1,true);this.restart()}
+  },
+  nextCard(){
+    const rs=getSeason(YEAR).races,nx=rs.find(r=>r.pending),rc=nx||rs[lastRound(YEAR)-1];
+    this.next.textContent='';if(!rc)return;
+    const days=nx?Math.max(0,Math.ceil((rc.date-Date.now())/864e5)):null,t=rc.track;
+    this.next.append(
+      h('p',{class:'scribble','aria-hidden':'true'},nx?'Sıradaki yarış':'Son yarış'),
+      h('a',{class:'sc-next-card',href:'#/pistler'},
+        h('div',{class:'sc-next-map'},trackSVG(t.id,{label:t.circuit+' pist şeması'})),
+        h('div',{class:'sc-next-meta'},
+          h('b',null,t.gp),
+          h('dl',null,
+            h('div',null,h('dt',null,'Uzunluk'),h('dd',{class:'num'},kmTxt(t))),
+            nx?h('div',null,h('dt',null,'Kalan'),h('dd',{class:'num'},days+' GÜN'))
+              :h('div',null,h('dt',null,'Kazanan'),h('dd',{class:'num'},rc.off?'—':rc.results[0].code))))));
   },
   toggle(){this.playing=!this.playing;this.playBtn.textContent=this.playing?'❚❚':'▶';this.playBtn.setAttribute('aria-label',this.playing?'Otomatik geçişi duraklat':'Otomatik geçişi başlat');this.stage.setAttribute('aria-live',this.playing?'off':'polite');this.restart()},
   auto(){return this.playing&&!reduced()},
