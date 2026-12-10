@@ -1156,3 +1156,60 @@ table th{font-size:.6875rem}
 table td,table th{padding-left:8px;padding-right:8px}
 @media (max-width:1680px){[aria-label="Yarış sonuç tablosu"] :is(th,td):nth-child(3){display:none}}
 .fl-pill::after{content:none}
+/* v6 · ana sayfa: araç pistten ekrana gelir, takım başına farklı giriş (v0–v4) */
+.sc-stage{perspective:1100px}
+.sc-car{transform-style:preserve-3d}
+.sc-road{position:absolute;left:-40%;right:-20%;bottom:2%;height:48%;z-index:-2;pointer-events:none;transform:perspective(900px) rotateX(74deg);transform-origin:50% 100%;
+  background:
+    repeating-linear-gradient(90deg,#fff 0 34px,#d6493c 34px 68px) 0 0/100% 12% no-repeat,
+    repeating-linear-gradient(90deg,rgba(255,255,255,.85) 0 60px,transparent 60px 140px) 0 55%/100% 5% no-repeat,
+    repeating-linear-gradient(90deg,#fff 0 34px,#d6493c 34px 68px) 0 100%/100% 12% no-repeat,
+    linear-gradient(180deg,#77766f,#5a5953);
+  -webkit-mask:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent);mask:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent);opacity:.55}
+.sc-slide .sc-road{animation:sc-road 1.5s cubic-bezier(.15,.7,.3,1) both}
+.sc-slide.is-leaving .sc-road{animation:sc-out .45s both}
+@keyframes sc-road{from{background-position:-1400px 0,-2600px 55%,-1400px 100%,0 0;opacity:0}20%{opacity:.55}to{background-position:0 0,0 55%,0 100%,0 0;opacity:.55}}
+/* v0 düz yaklaşma: uzaktaki kaçış noktasından öne */
+.sc-slide.v0 .sc-car{animation:sc-v0 1.3s cubic-bezier(.2,.75,.25,1) both}
+@keyframes sc-v0{0%{transform:translate3d(0,-34%,-1400px) scale(.9);filter:blur(4px);opacity:0}15%{opacity:1}80%{transform:translate3d(0,2%,40px);filter:blur(0)}100%{transform:none}}
+/* v1 sağ virajdan çıkış */
+.sc-slide.v1 .sc-car{animation:sc-v1 1.35s cubic-bezier(.2,.75,.25,1) both}
+@keyframes sc-v1{0%{transform:translate3d(48%,-38%,-1200px) rotateY(-38deg) rotateZ(-6deg);filter:blur(4px);opacity:0}15%{opacity:1}70%{transform:translate3d(-3%,1%,30px) rotateY(6deg) rotateZ(1deg);filter:blur(0)}100%{transform:none}}
+/* v2 sol virajdan çıkış */
+.sc-slide.v2 .sc-car{animation:sc-v2 1.35s cubic-bezier(.2,.75,.25,1) both}
+@keyframes sc-v2{0%{transform:translate3d(-52%,-36%,-1200px) rotateY(40deg) rotateZ(6deg);filter:blur(4px);opacity:0}15%{opacity:1}70%{transform:translate3d(3%,1%,30px) rotateY(-6deg) rotateZ(-1deg);filter:blur(0)}100%{transform:none}}
+/* v3 tepeden (drone) kamera inişi */
+.sc-slide.v3 .sc-car{animation:sc-v3 1.4s cubic-bezier(.2,.75,.25,1) both}
+@keyframes sc-v3{0%{transform:translate3d(0,-70%,-600px) rotateX(72deg) rotateZ(-90deg) scale(.7);opacity:0}20%{opacity:1}65%{transform:translate3d(0,-6%,0) rotateX(18deg) rotateZ(-8deg)}100%{transform:none}}
+/* v4 yan kamera geçişi + fren dalışı */
+.sc-slide.v4 .sc-car{animation:sc-v4 1.25s cubic-bezier(.16,.84,.24,1) both}
+@keyframes sc-v4{0%{transform:translate3d(calc(-110vw*var(--dir)),0,-300px) skewX(calc(-14deg*var(--dir)));filter:blur(10px)}62%{transform:translate3d(calc(18px*var(--dir)),4px,0) rotateZ(calc(-1.2deg*var(--dir)));filter:blur(0)}80%{transform:translateY(-2px) rotateZ(calc(.6deg*var(--dir)))}100%{transform:none}}
+/* varış anında kamera sarsıntısı */
+.sc-slide .sc-car-img{animation:sc-shake .35s 1.05s ease-out,sc-idle 1.8s 1.4s ease-in-out infinite}
+@keyframes sc-shake{20%{transform:translate(2px,-2px)}40%{transform:translate(-2px,1px)}60%{transform:translate(1px,1px)}80%{transform:translate(-1px,0)}}
+.sc-slide.is-leaving .sc-car{animation:sc-car-out .8s cubic-bezier(.55,0,.85,.35) both}
+
+/* v6 · puan durumu: büyük punto */
+.st-big .data-table{font-size:1.08rem}
+.st-big .data-table th{font-size:.82rem;padding:14px 16px;color:var(--c-text-2)}
+.st-big .data-table td{padding:14px 16px}
+.st-big .data-table td b{font-size:1.25rem}
+.st-big .cell-driver b{font-size:1.2rem}
+.st-big .hbar{font-size:1.05rem}
+.st-big .hbar-label{font-size:1.2rem}
+.st-big .hbar-track{height:20px}
+.st-big .hbar-val{font-size:1.1rem}
+.st-story .chart .axis text{font-size:14px;fill:var(--c-text-2)}
+.st-story .chart .ev-tag{font-size:13px}
+.st-story .chart-tip{font-size:14px;min-width:190px}
+.st-story .chart-tip .tt-title{font-size:12px}
+.st-story .chart-legend{font-size:1rem}
+
+/* v6 · tur süresi grafiği okunur ölçek */
+.chart .axis text{font-size:12px}
+.chart .grid line{stroke:rgba(35,37,29,.11)}
+
+/* v6 · pistlerde siyah yok */
+.track-svg .trk-base,.track-real .trk-base{stroke:#d9d6c8}
+.track-real .trk-start-dot{fill:#fff;stroke:#e0602b;stroke-width:8}
+.track-real .trk-lbl text{fill:#fff;stroke:rgba(0,0,0,.25);stroke-width:4;paint-order:stroke}
