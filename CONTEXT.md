@@ -42,3 +42,4 @@
 - Pilot: büyük kesik portre (`c_fit,h_1400`), serif ad + ağır soyad, fırça `#numara`.
 - Yarış olayları: `pipeline/transform.race_events` (OpenF1 `race_control`) → yarış JSON'unda `ev {sc,vsc,red,yellow,inc,dnf}`. Tur grafiklerinde bant (SC/VSC/kırmızı/sarı), ✕ DNF, ! olay, P pit işareti + açıklama.
 - Puan durumu: "Şampiyonanın hikâyesi" – lider bloğu, özet kartları, büyük kümülatif grafik + liderlik değişimi çizgileri.
+- v5.1: pilot portresi Cloudinary'de kafa-omuz kırpılır (`c_scale,w_1800/c_crop,g_north,w_1200,h_1300`), sütunun tamamını doldurur. Okunabilirlik: ikincil metin koyulaştı, etiketler büyüdü, en hızlı tur lime rozet, dar ekranda sonuç tablosunda takım sütunu gizli. Ortam ağına `media.formula1.com` eklendi (görsel kontrolü için).

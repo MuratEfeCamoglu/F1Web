@@ -737,7 +737,7 @@ V.drivers={
       h('section',{class:'spotlight is-hero',style:'--team:'+t.color,'aria-label':d.name+' profili'},
         h('span',{class:'sp-num','aria-hidden':'true'},d.num),
         h('span',{class:'sp-word','aria-hidden':'true'},ln.join(' ')||fn),
-        h('div',{class:'sp-photo'},imgOr(d.img&&d.img.replace('c_lfill,w_320','c_fit,h_1400'),{class:'sp-img',alt:d.name+' portresi'},()=>h('span',{class:'sp-fb','aria-hidden':'true'},d.code))),
+        h('div',{class:'sp-photo'},imgOr(d.img&&d.img.replace('c_lfill,w_320','c_scale,w_1800/c_crop,g_north,w_1200,h_1300'),{class:'sp-img',alt:d.name+' portresi'},()=>h('span',{class:'sp-fb','aria-hidden':'true'},d.code))),
         h('div',{class:'sp-info'},
           h('span',{class:'scribble sp-script','aria-hidden':'true'},'#'+d.num),
           h('p',{class:'eyebrow'},`#${d.num} · ${d.cc} · ${YEAR}`),
@@ -1194,7 +1194,7 @@ V.race={
             h('td',{class:'r'},gain==null?h('span',{class:'chg chg-same'},'—'):gain>0?h('span',{class:'chg chg-up'},'▲'+gain):gain<0?h('span',{class:'chg chg-down'},'▼'+(-gain)):h('span',{class:'chg chg-same'},'±0')),
             h('td',{class:'num'},x.gapTxt),
             h('td',{class:'r num'},x.pitStops.length),
-            h('td',{class:'r num',style:x.code===det.fastest.code?'color:var(--c-accent);font-weight:700':null},fmtLap(x.best)),
+            h('td',{class:'r num'},x.code===det.fastest.code?h('span',{class:'fl-pill',title:'Yarışın en hızlı turu'},fmtLap(x.best)):fmtLap(x.best)),
             h('td',{class:'r num'},h('b',null,x.points)))})))));
   },
   laps(body){
