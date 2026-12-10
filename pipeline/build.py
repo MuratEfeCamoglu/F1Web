@@ -110,7 +110,7 @@ def mini_sectors(k: int, drivers: list[dict], laps: list[dict], outline: dict) -
     return {"segs": outline["seg"], "t": t} if t else None
 
 
-def build_year(y: int, meta: dict, mini: bool = False) -> tuple[dict, int]:
+def build_year(y: int, meta: dict) -> tuple[dict, int]:
     schedule = get_json(f"{J}/{y}.json")["MRData"]["RaceTable"]["Races"]
     res = jolpica_results(y)
     sessions = get_json(f"{O}/sessions?year={y}&session_name=Race")
@@ -133,7 +133,7 @@ def build_year(y: int, meta: dict, mini: bool = False) -> tuple[dict, int]:
             continue
         fl = T.fastest_lap(laps)
         outline = T.track_outline(lap_loc(k, fl), fl) if fl else None
-        ms = mini_sectors(k, drivers, laps, outline) if mini and outline else None
+        ms = mini_sectors(k, drivers, laps, outline) if outline else None
         write(OUT / str(y) / f"race_{rd}.json", T.race(rd, jr, drivers, laps, stints, pits, outline, ms))
         details += 1
         print(f"{y} R{rd} ok", flush=True)
@@ -151,7 +151,7 @@ def main() -> None:
             "media": json.loads(MEDIA.read_text())}
     seasons = {}
     for y in years:
-        seasons[y], n = build_year(y, meta, mini=y == max(years))
+        seasons[y], n = build_year(y, meta)
         print(f"{y}: {n} race files", flush=True)
     last = max(years)
     done = seasons[last]["races"] and all(r["results"] or r.get("cancelled") for r in seasons[last]["races"])

@@ -210,7 +210,7 @@ function miniSVG(o,segs,colors,labels,label){
   const part=g=>{const a=[];for(let i=g[1];i<=g[2];i++)a.push(o.pts[i%n]);return a};
   return S('svg',{class:'track-svg track-real draw mini-map',viewBox:vb,role:'img','aria-label':label},
     S('polyline',{class:'trk-base',points:pts(o.pts.concat([o.pts[0]])),'stroke-width':54,fill:'none'}),
-    segs.map((g,k)=>S('polyline',{class:'trk-seg mini-seg is-'+g[0],'data-seg':k,points:pts(part(g)),stroke:colors[k],'stroke-width':g[0]==='V'?24:16,fill:'none',pathLength:1,style:'--k:'+(k/3).toFixed(2)})),
+    segs.map((g,k)=>S('polyline',{class:'trk-seg mini-seg is-'+g[0],'data-seg':k,points:pts(part(g)),stroke:colors[k],'stroke-width':g[0]==='V'?24:16,fill:'none',pathLength:1,style:`--k:${(k/3).toFixed(2)};color:${colors[k]}`})),
     S('circle',{class:'trk-start-dot',cx:o.pts[0][0],cy:o.pts[0][1],r:22}),
     segs.map((g,k)=>{const m=part(g)[Math.floor((g[2]-g[1])/2)];return S('g',{class:'trk-lbl mini-lbl is-'+g[0]},S('circle',{cx:m[0],cy:m[1],r:g[0]==='V'?36:28,fill:colors[k]}),S('text',{x:m[0],y:m[1]+12,'text-anchor':'middle'},labels[k]))}));
 }
@@ -684,6 +684,7 @@ V.drivers={
         h('span',{class:'sp-word','aria-hidden':'true'},ln.join(' ')||fn),
         h('div',{class:'sp-photo'},imgOr(d.img&&d.img.replace('w_320','w_1100'),{class:'sp-img',alt:d.name+' portresi'},()=>h('span',{class:'sp-fb','aria-hidden':'true'},d.code))),
         h('div',{class:'sp-info'},
+          h('p',{class:'scribble','aria-hidden':'true'},'Pilot profili'),
           h('p',{class:'eyebrow'},`#${d.num} · ${d.cc} · ${YEAR}`),
           h('h2',{class:'sp-name'},h('span',null,fn),h('b',null,ln.join(' ')||fn)),
           h('p',{class:'ph-team'},monogram(t,'sm'),t.name,t.car!==DASH?' · '+t.car:''),
@@ -828,9 +829,7 @@ V.tracks={
       return h('li',null,h('span',null,trapN[k]),h('span',{class:'num'},(isFinite(a)?a:DASH)+' / '+(isFinite(b)?b:DASH)+' km/s'),h('span',{class:isFinite(d)?deltaClass(d,false):'delta delta-flat'},isFinite(d)?fmtSigned(d,0,''):DASH))}));
     const chip=(e,tag)=>h('span',{class:'map-chip',style:'--team:'+e.plotColor},h('i'),tag+' · '+e.label);
     if(!(det.mini&&det.outline&&A.mini&&B.mini)){
-      body.append(h('p',{class:'note'},det.mini?'Seçilen pilotlardan biri için konum verisi yok.':'Bu yarış için viraj/düzlük verisi yok (yalnız son sezonda ve konum verisi olan yarışlarda üretilir).'),
-        h('ol',{class:'sec-list','aria-label':'Sektör süreleri'},[0,1,2].map(k=>{const a=A.bestSec[k],b=B.bestSec[k],d=a-b,ok=isFinite(d);
-          return h('li',{class:'sec-row',style:'--team:'+NEU},h('b',null,'S'+(k+1)),h('span',null,'En iyi sektör'),h('span',{class:'num'},ok?fmtNum(a,3)+' / '+fmtNum(b,3):DASH),h('span',{class:ok?deltaClass(d):'delta delta-flat'},ok?fmtSigned(d):DASH))})),traps);
+      body.append(h('p',{class:'note'},det.mini?'Seçilen pilotlardan biri için konum verisi yok.':'Bu yarış için viraj/düzlük verisi yok (OpenF1 konum verisi eksik veya bozuk).'),traps);
       return;
     }
     const segs=det.mini.segs,km=det.t.km,L=sum(segs.map(g=>g[3]));
