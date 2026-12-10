@@ -855,7 +855,7 @@ V.tracks={
     const S_=this.S;
     if(S_.mode==='driver'){
       const code=which==='A'?S_.A:S_.B,d=drvByCode(code),r=det.rows.find(x=>x.code===code)||{...BLANK,code,team:d.team},t=teamById(r.team||d.team);
-      return{label:d.code,name:d.name,color:t.color,img:d.img?d.img.replace('w_320','w_480'):null,laps:r.laps.map((o,i)=>o&&!o.pit&&i>0?o.t:null),best:r.best,sectors:r.sectors,bestSec:r.bestSec||BLANK.bestSec,traps:r.traps||BLANK.traps,speed:r.speed,
+      return{label:d.code,name:d.name,color:t.color,img:d.img?d.img.replace('c_lfill,w_320','c_scale,w_760/c_crop,g_north,w_760,h_440'):null,laps:r.laps.map((o,i)=>o&&!o.pit&&i>0?o.t:null),best:r.best,sectors:r.sectors,bestSec:r.bestSec||BLANK.bestSec,traps:r.traps||BLANK.traps,speed:r.speed,
         mini:det.mini&&det.mini.t[code]||null,
         stintRows:[{label:d.code,color:t.color,stints:r.stints,dnfLap:r.dnf?r.dnfLap:null}],pits:r.pitStops.map(p=>({...p,who:d.code})),finish:finTxt(r),grid:r.grid??DASH};
     }
