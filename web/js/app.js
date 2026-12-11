@@ -871,7 +871,7 @@ V.tracks={
   hero(body){
     const t=trackById(this.S.track),rd=this.roundOf(t.id),rc=getSeason(YEAR).races[rd-1],det=getDetail(YEAR,rd);
     body.append(h('div',{class:'track-hero is-big'},
-      h('div',{class:'th-map'},det&&det.outline?outlineSVG(det.outline,{label:t.circuit+' pist çizgisi (en hızlı tur, OpenF1 konum verisi)',colors:['#8a3ffc','#1f8bd6','#e0602b'],labels:['S1','S2','S3'],cls:'draw',car:true}):trackSVG(t.id,{animate:true,label:t.circuit+' pist şeması (sade, ölçeksiz)'})),
+      h('div',{class:'th-map'},det&&det.outline?outlineSVG(det.outline,{label:t.circuit+' pist çizgisi ('+(det.outline.ref||'en hızlı tur')+', OpenF1 konum verisi)',colors:['#8a3ffc','#1f8bd6','#e0602b'],labels:['S1','S2','S3'],cls:'draw',car:true}):trackSVG(t.id,{animate:true,label:t.circuit+' pist şeması (sade, ölçeksiz)'})),
       h('div',{class:'th-info'},
         h('p',{class:'eyebrow'},`${YEAR} · R${String(rd).padStart(2,'0')} · ${fmtDate(rc.date)}${rc.cancelled?' · İPTAL':rc.pending?' · HENÜZ YAPILMADI':''}`),
         h('h3',null,t.gp+' GP'),h('p',{style:'color:var(--c-text-2)'},t.circuit+' · '+t.cc),

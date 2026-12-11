@@ -202,3 +202,18 @@ def test_race_events():
     assert ev["yellow"] == [2]
     assert ev["inc"] == [{"lap": 3, "turn": 4, "cars": ["VER", "NOR"], "why": "Causing a collision"}]
     assert ev["dnf"] == [{"lap": 2, "code": "ALB", "why": "Accident"}]
+
+
+def test_jolpica_lap_fallback():
+    rus = next(r for r in JO["race"]["Results"] if r["Driver"]["code"] == "RUS")
+    dn = next(d["driver_number"] for d in OF["drivers"] if d["name_acronym"] == "RUS")
+    laps = [l for l in OF["laps"] if not (l["driver_number"] == dn and l["lap_number"] == 5)]
+    row = lambda r: next(x for x in r["rows"] if x["code"] == "RUS")
+    gap = T.race(1, JO["race"], OF["drivers"], laps, OF["stints"], OF["pit"])
+    assert row(gap)["laps"][4] is None and T.lap_gaps(gap["rows"], JO["race"]["Results"]) >= 1
+    page = {"MRData": {"RaceTable": {"Races": [{"Laps": [{"number": "5", "Timings": [
+        {"driverId": rus["Driver"]["driverId"], "time": "1:25.500"}]}]}]}}}
+    jl = T.jolpica_laps([page])
+    assert jl[rus["Driver"]["driverId"]][5] == 85.5
+    fix = T.race(1, JO["race"], OF["drivers"], laps, OF["stints"], OF["pit"], jlaps=jl)
+    assert row(fix)["laps"][4] == {"t": 85.5, "c": "M", "pit": False}

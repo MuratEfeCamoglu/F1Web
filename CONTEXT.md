@@ -43,3 +43,9 @@
 - Yarış olayları: `pipeline/transform.race_events` (OpenF1 `race_control`) → yarış JSON'unda `ev {sc,vsc,red,yellow,inc,dnf}`. Tur grafiklerinde bant (SC/VSC/kırmızı/sarı), ✕ DNF, ! olay, P pit işareti + açıklama.
 - Puan durumu: "Şampiyonanın hikâyesi" – lider bloğu, özet kartları, büyük kümülatif grafik + liderlik değişimi çizgileri.
 - v5.1: pilot portresi Cloudinary'de kafa-omuz kırpılır (`c_scale,w_1800/c_crop,g_north,w_1200,h_1300`), sütunun tamamını doldurur. Okunabilirlik: ikincil metin koyulaştı, etiketler büyüdü, en hızlı tur lime rozet, dar ekranda sonuç tablosunda takım sütunu gizli. Ortam ağına `media.formula1.com` eklendi (görsel kontrolü için).
+
+## Veri denetimi (2026-12-11)
+- Denetim: 2024–2026 tüm yarışlar; sonuç/dosya eksiği yok. Eksik: OpenF1 tur boşlukları (2025 R6 Miami tur 2–~25 tüm pilotlar; tekil turlar 2024 R4, 2026 R12/R22) ve 2026 R6/R11 pist çizgisi.
+- Tur yedeği: `T.lap_gaps` boşluk görürse `{J}/{y}/{rd}/laps` çekilir, `T.jolpica_laps` → `race(jlaps=)` yalnız boş turları doldurur (lastik/pit OpenF1 stint/pit'ten).
+- Pist çizgisi yedeği (`build.best_outline`): yarışın en hızlı turu → diğer pilotların en hızlı turları → sıralama en hızlı turu; yedekte `outline.ref` (UI etiketi). R6 Monaco = sıralama turu, R11 Budapeşte = BOT T4 (sonrası konum akışı donuk; mini yalnız BOT → UI sektör listesi).
+- Kalan bilinen: 2025 R22 Vegas hız tuzağı (I1/I2) OpenF1'de yok; 2026 R19 2 tur lastik bilinmiyor, 9 pit'te pit-lane süresi yok.

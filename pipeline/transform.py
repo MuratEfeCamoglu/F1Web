@@ -296,10 +296,28 @@ def mini_times(loc: list[dict], lap: dict, outline: dict) -> list[float] | None:
     return [float(x) for x in np.diff(tb)]
 
 
+def jolpica_laps(pages: list[dict]) -> dict[str, dict[int, float]]:
+    """Jolpica laps sayfaları -> {driverId: {tur: saniye}}."""
+    out: dict[str, dict[int, float]] = {}
+    for p in pages:
+        for rc in p["MRData"]["RaceTable"]["Races"]:
+            for lap in rc["Laps"]:
+                for t in lap["Timings"]:
+                    m, _, sec = t["time"].rpartition(":")
+                    out.setdefault(t["driverId"], {})[int(lap["number"])] = int(m or 0) * 60 + float(sec)
+    return out
+
+
+def lap_gaps(rows: list[dict], jresults: list[dict]) -> int:
+    """Pilotun tamamladığı turlar içinde süresi olmayan tur sayısı (1. tur hariç)."""
+    done = {r["Driver"].get("code"): int(r["laps"]) for r in jresults}
+    return sum(1 for row in rows for i in range(1, done.get(row["code"], 0)) if row["laps"][i] is None)
+
+
 def race(rd: int, jrace: dict, drivers: list[dict], laps: list[dict], stints: list[dict],
          pits: list[dict], outline: dict | None = None, mini: dict | None = None,
-         rc: list[dict] | None = None) -> dict:
-    """Tek yarış detayı; satırlar Jolpica sonuç sırasıyla."""
+         rc: list[dict] | None = None, jlaps: dict | None = None) -> dict:
+    """Tek yarış detayı; satırlar Jolpica sonuç sırasıyla. jlaps: OpenF1 boşluğunda Jolpica tur süresi."""
     results = jrace["Results"]
     n_laps = max(int(r["laps"]) for r in results)
     num = {d["name_acronym"]: d["driver_number"] for d in drivers}
@@ -322,6 +340,9 @@ def race(rd: int, jrace: dict, drivers: list[dict], laps: list[dict], stints: li
             if 0 <= i < n_laps and l.get("lap_duration"):
                 lap_arr[i] = {"t": l["lap_duration"], "c": comp.get(l["lap_number"]),
                               "pit": l["lap_number"] in pit_laps}
+        for n, t in (jlaps or {}).get(r["Driver"]["driverId"], {}).items():
+            if 0 < n <= n_laps and lap_arr[n - 1] is None:
+                lap_arr[n - 1] = {"t": t, "c": comp.get(n), "pit": n in pit_laps}
         timed = [l for l in row_laps if l.get("lap_duration")]
         best = min(timed, key=lambda l: l["lap_duration"], default=None)
         speeds = [l["st_speed"] for l in row_laps if l.get("st_speed")]

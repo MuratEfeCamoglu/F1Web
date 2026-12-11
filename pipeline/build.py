@@ -43,6 +43,16 @@ def jolpica_results(y: int, kind: str = "results", key: str = "Results") -> list
             return T.merge_results(pages, key)
 
 
+def jolpica_pages(path: str) -> list[dict]:
+    pages, off = [], 0
+    while True:
+        p = get_json(f"{J}/{path}.json?limit=100&offset={off}")
+        pages.append(p)
+        off += 100
+        if off >= int(p["MRData"]["total"]):
+            return pages
+
+
 def jolpica_all(path: str, table: str, key: str) -> tuple[list[dict], int]:
     """Sayfalı Jolpica listesi; (kayıtlar, toplam)."""
     out, off = [], 0
@@ -98,6 +108,25 @@ def lap_loc(k: int, lap: dict) -> list[dict]:
                     f"&date>={quote(lap['date_start'])}&date<={quote(t1.isoformat())}")
 
 
+def best_outline(k: int, laps: list[dict], drivers: list[dict]) -> dict | None:
+    """Yarışın en hızlı turu; konum yok/donuksa diğer pilotların en hızlı turları, sonra sıralama seansı."""
+    code = {d["driver_number"]: d["name_acronym"] for d in drivers}
+    fls = [T.fastest_lap([l for l in laps if l["driver_number"] == n and not l.get("is_pit_out_lap")])
+           for n in {l["driver_number"] for l in laps}]
+    fls = sorted((f for f in fls if f), key=lambda f: f["lap_duration"])
+    for i, fl in enumerate(fls):
+        o = T.track_outline(lap_loc(k, fl), fl)
+        if o:
+            return o if i == 0 else {**o, "ref": f"{code.get(fl['driver_number'], '')} · T{fl['lap_number']}"}
+    meet = get_json(f"{O}/sessions?session_key={k}")[0]["meeting_key"]
+    q = next((s["session_key"] for s in get_json(f"{O}/sessions?meeting_key={meet}")
+              if s["session_name"] == "Qualifying"), None)
+    qlaps = get_json(f"{O}/laps?session_key={q}") if q else []
+    fl = T.fastest_lap([l for l in qlaps if not l.get("is_pit_out_lap")])
+    o = T.track_outline(lap_loc(q, fl), fl) if fl else None
+    return {**o, "ref": "sıralama en hızlı turu"} if o else None
+
+
 def mini_sectors(k: int, drivers: list[dict], laps: list[dict], outline: dict) -> dict | None:
     """Her pilotun en hızlı turu için viraj/düzlük blok süreleri."""
     t = {}
@@ -132,10 +161,13 @@ def build_year(y: int, meta: dict, mini: bool = False) -> tuple[dict, int]:
             colors.setdefault(c, col)
         if not laps:
             continue
-        fl = T.fastest_lap(laps)
-        outline = T.track_outline(lap_loc(k, fl), fl) if fl else None
+        outline = best_outline(k, laps, drivers)
         ms = mini_sectors(k, drivers, laps, outline) if mini and outline else None
-        write(OUT / str(y) / f"race_{rd}.json", T.race(rd, jr, drivers, laps, stints, pits, outline, ms, rc))
+        rr = T.race(rd, jr, drivers, laps, stints, pits, outline, ms, rc)
+        if T.lap_gaps(rr["rows"], jr["Results"]):  # OpenF1 tur boşluğu -> Jolpica yedeği
+            jl = T.jolpica_laps(jolpica_pages(f"{y}/{rd}/laps"))
+            rr = T.race(rd, jr, drivers, laps, stints, pits, outline, ms, rc, jl)
+        write(OUT / str(y) / f"race_{rd}.json", rr)
         details += 1
         print(f"{y} R{rd} ok", flush=True)
     sprints = jolpica_results(y, "sprint", "SprintResults")
