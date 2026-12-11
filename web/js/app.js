@@ -867,7 +867,12 @@ V.tracks={
       stintRows:rs.map(r=>({label:r.code,color:t.color,stints:r.stints,dnfLap:r.dnf?r.dnfLap:null})),pits:rs.flatMap(r=>r.pitStops.map(p=>({...p,who:r.code}))),
       finish:rs.map(finTxt).join(' / ')||DASH,grid:rs.map(r=>r.grid??DASH).join(' / ')||DASH};
   },
-  pair(){const det=this.det();if(!det)return null;const A=this.ent(det,'A'),B=this.ent(det,'B');B.plotColor=B.color===A.color?'#d4007a':B.color;A.plotColor=A.color;return{det,A,B}},
+  /* seçili pilotun bu yarışta turu/konum verisi yoksa (erken DNF vb.) yarış sırasına göre verisi olana geç; yarış başına bir kez */
+  ensurePair(det){const S_=this.S;if(S_.mode!=='driver'||this._fixed===det)return;this._fixed=det;
+    const ok=c=>{const r=det.rows.find(x=>x.code===c);return!!(r&&r.best&&(!det.mini||det.mini.t[c]))},pool=det.rows.map(r=>r.code).filter(ok);
+    if(pool.length<2)return;
+    if(!ok(S_.A))S_.A=pool.find(c=>c!==S_.B);if(!ok(S_.B))S_.B=pool.find(c=>c!==S_.A);this.syncCombos()},
+  pair(){const det=this.det();if(!det)return null;this.ensurePair(det);const A=this.ent(det,'A'),B=this.ent(det,'B');B.plotColor=B.color===A.color?'#d4007a':B.color;A.plotColor=A.color;return{det,A,B}},
   hero(body){
     const t=trackById(this.S.track),rd=this.roundOf(t.id),rc=getSeason(YEAR).races[rd-1],det=getDetail(YEAR,rd);
     body.append(h('div',{class:'track-hero is-big'},
@@ -891,6 +896,7 @@ V.tracks={
       body.append(h('p',{class:'note'},det.mini?'Seçilen pilotlardan biri için konum verisi yok.':'Bu yarış için viraj/düzlük verisi yok (OpenF1 konum verisi eksik veya bozuk).'),traps);
       return;
     }
+    if(det.mini.src==='q')body.append(h('p',{class:'note'},'Yarışta OpenF1 konum verisi eksik/bozuk: karşılaştırma sıralama seansındaki en hızlı turlarla.'));
     const segs=det.mini.segs,km=det.t.km,L=sum(segs.map(g=>g[3]));
     let nV=0,nD=0;
     const rows=segs.map((g,i)=>{const a=A.mini[i],b=B.mini[i],d=a-b,w=Math.abs(d)<0.005?null:d<0?A:B;
@@ -919,7 +925,7 @@ V.tracks={
           h('div',{class:'kpi'},h('dt',null,`En hızlı tur Δ · ${A.label}–${B.label}`),h('dd',{class:deltaClass(sum(A.mini)-sum(B.mini))},fmtSigned(sum(A.mini)-sum(B.mini))))),
         h('div',{class:'mini-cols'},list('V','Virajlar'),list('D','Düzlükler')),
         traps)),
-      h('p',{class:'note'},'Her pilotun yarıştaki en hızlı turu karşılaştırılır. Pist; referans turun hız profiline göre virajlara (belirgin hız düşüşü) ve düzlüklere bölünür. Blok süreleri OpenF1 konum verisinin (~3,7 Hz) pist çizgisine izdüşümünden hesaplanır, yaklaşıktır (±0,05 s). Hız = blok uzunluğu / süre (ortalama). Satıra gelince pistte vurgulanır.'));
+      h('p',{class:'note'},(det.mini.src==='q'?'Her pilotun sıralamadaki':'Her pilotun yarıştaki')+' en hızlı turu karşılaştırılır. Pist; referans turun hız profiline göre virajlara (belirgin hız düşüşü) ve düzlüklere bölünür. Blok süreleri OpenF1 konum verisinin (~3,7 Hz) pist çizgisine izdüşümünden hesaplanır, yaklaşıktır (±0,05 s). Hız = blok uzunluğu / süre (ortalama). Satıra gelince pistte vurgulanır.'));
   },
   summary(body){
     const p=this.pair();if(!p)return 'empty';const{A,B}=p;

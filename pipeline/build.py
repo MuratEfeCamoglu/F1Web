@@ -108,6 +108,13 @@ def lap_loc(k: int, lap: dict) -> list[dict]:
                     f"&date>={quote(lap['date_start'])}&date<={quote(t1.isoformat())}")
 
 
+def quali_key(k: int) -> int | None:
+    """Yarış seansıyla aynı haftasonunun sıralama seansı."""
+    meet = get_json(f"{O}/sessions?session_key={k}")[0]["meeting_key"]
+    return next((s["session_key"] for s in get_json(f"{O}/sessions?meeting_key={meet}")
+                 if s["session_name"] == "Qualifying"), None)
+
+
 def best_outline(k: int, laps: list[dict], drivers: list[dict]) -> dict | None:
     """Yarışın en hızlı turu; konum yok/donuksa diğer pilotların en hızlı turları, sonra sıralama seansı."""
     code = {d["driver_number"]: d["name_acronym"] for d in drivers}
@@ -118,9 +125,7 @@ def best_outline(k: int, laps: list[dict], drivers: list[dict]) -> dict | None:
         o = T.track_outline(lap_loc(k, fl), fl)
         if o:
             return o if i == 0 else {**o, "ref": f"{code.get(fl['driver_number'], '')} · T{fl['lap_number']}"}
-    meet = get_json(f"{O}/sessions?session_key={k}")[0]["meeting_key"]
-    q = next((s["session_key"] for s in get_json(f"{O}/sessions?meeting_key={meet}")
-              if s["session_name"] == "Qualifying"), None)
+    q = quali_key(k)
     qlaps = get_json(f"{O}/laps?session_key={q}") if q else []
     fl = T.fastest_lap([l for l in qlaps if not l.get("is_pit_out_lap")])
     o = T.track_outline(lap_loc(q, fl), fl) if fl else None
@@ -163,6 +168,9 @@ def build_year(y: int, meta: dict, mini: bool = False) -> tuple[dict, int]:
             continue
         outline = best_outline(k, laps, drivers)
         ms = mini_sectors(k, drivers, laps, outline) if mini and outline else None
+        if mini and outline and len((ms or {}).get("t", {})) < len(drivers) / 2 and (q := quali_key(k)):
+            qm = mini_sectors(q, get_json(f"{O}/drivers?session_key={q}"), get_json(f"{O}/laps?session_key={q}"), outline)
+            ms = {**qm, "src": "q"} if qm else ms  # yarış konumu bozuk -> sıralama turları
         rr = T.race(rd, jr, drivers, laps, stints, pits, outline, ms, rc)
         if T.lap_gaps(rr["rows"], jr["Results"]):  # OpenF1 tur boşluğu -> Jolpica yedeği
             jl = T.jolpica_laps(jolpica_pages(f"{y}/{rd}/laps"))

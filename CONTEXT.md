@@ -49,3 +49,4 @@
 - Tur yedeği: `T.lap_gaps` boşluk görürse `{J}/{y}/{rd}/laps` çekilir, `T.jolpica_laps` → `race(jlaps=)` yalnız boş turları doldurur (lastik/pit OpenF1 stint/pit'ten).
 - Pist çizgisi yedeği (`build.best_outline`): yarışın en hızlı turu → diğer pilotların en hızlı turları → sıralama en hızlı turu; yedekte `outline.ref` (UI etiketi). R6 Monaco = sıralama turu, R11 Budapeşte = BOT T4 (sonrası konum akışı donuk; mini yalnız BOT → UI sektör listesi).
 - Kalan bilinen: 2025 R22 Vegas hız tuzağı (I1/I2) OpenF1'de yok; 2026 R19 2 tur lastik bilinmiyor, 9 pit'te pit-lane süresi yok.
+- (2026-12-11 b) Viraj/düzlük: yarış konumu pilotların yarısından azını kapsıyorsa `mini` sıralama seansından (`mini.src="q"`, UI notu). R6 Monaco + R11 Budapeşte = 22 pilot (sıralama). Pistler: seçili pilotun o yarışta turu/konumu yoksa (ör. R12 VER erken DNF) yarış sırasına göre verisi olana geçilir (`ensurePair`, yarış başına bir kez).
