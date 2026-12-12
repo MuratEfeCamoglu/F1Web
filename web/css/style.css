@@ -84,7 +84,7 @@ button,input,select{font:inherit;color:inherit}
 .app-header{
   position:sticky;top:0;z-index:60;height:var(--header-h);
   display:flex;align-items:center;gap:var(--sp-5);padding:0 var(--sp-5);
-  background:rgba(251,250,245,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  background:rgba(251,250,245,.97);
   border-bottom:1px solid var(--c-line);
 }
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;flex:none}
@@ -115,7 +115,7 @@ button,input,select{font:inherit;color:inherit}
 .bottom-nav{
   display:none;position:fixed;left:0;right:0;bottom:0;z-index:60;height:var(--bottomnav-h);
   grid-template-columns:repeat(6,1fr);background:rgba(12,13,16,.96);border-top:1px solid var(--c-line);
-  padding-bottom:env(safe-area-inset-bottom);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  padding-bottom:env(safe-area-inset-bottom);
 }
 .bn-link{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-decoration:none;color:var(--c-text-3);font:600 .7rem/1 var(--font-display);letter-spacing:.06em;text-transform:uppercase;min-height:44px;position:relative}
 .bn-link svg{width:22px;height:22px}
@@ -726,7 +726,7 @@ body.no-scroll{overflow:hidden}
 .sc-team{font:800 clamp(2.8rem,6.4vw,6.2rem)/.86 var(--font-display);text-transform:uppercase;letter-spacing:.01em;text-shadow:0 6px 40px rgba(35,37,29,.2)}
 .sc-car-name{font:700 var(--fs-sm)/1 var(--font-mono);letter-spacing:.2em;color:var(--team);min-height:1em}
 .sc-drivers{display:flex;flex-wrap:wrap;gap:10px;margin-top:var(--sp-4)}
-.sc-driver{--k:0;display:flex;align-items:center;gap:10px;padding:5px 16px 5px 5px;border-radius:999px;text-decoration:none;color:inherit;background:rgba(251,250,245,.55);backdrop-filter:blur(6px);border:1px solid var(--c-line);transition:border-color var(--dur),transform var(--dur) var(--ease)}
+.sc-driver{--k:0;display:flex;align-items:center;gap:10px;padding:5px 16px 5px 5px;border-radius:999px;text-decoration:none;color:inherit;background:rgba(251,250,245,.85);border:1px solid var(--c-line);transition:border-color var(--dur),transform var(--dur) var(--ease)}
 .sc-driver:hover{border-color:var(--team);transform:translateY(-2px)}
 .sc-driver b{display:block;font:800 1.15rem/1 var(--font-display);letter-spacing:.06em}
 .sc-driver small{font:500 var(--fs-2xs)/1 var(--font-mono);color:var(--c-text-3)}
@@ -753,8 +753,8 @@ body.no-scroll{overflow:hidden}
 .sc-slide.is-leaving{pointer-events:none}
 .sc-slide.is-leaving .sc-car{animation:sc-car-out .8s cubic-bezier(.55,0,.85,.35) both}
 .sc-slide.is-leaving .sc-info,.sc-slide.is-leaving .sc-word,.sc-slide.is-leaving .sc-glow,.sc-slide.is-leaving .sc-count{animation:sc-out .45s both}
-@keyframes sc-car-in{0%{transform:translateX(calc(-115vw*var(--dir))) skewX(calc(-12deg*var(--dir)));filter:blur(8px)}68%{transform:translateX(calc(14px*var(--dir))) skewX(0);filter:blur(0)}100%{transform:none}}
-@keyframes sc-car-out{to{transform:translateX(calc(115vw*var(--dir))) skewX(calc(-12deg*var(--dir)));filter:blur(8px)}}
+@keyframes sc-car-in{0%{transform:translateX(calc(-115vw*var(--dir))) skewX(calc(-12deg*var(--dir)))}68%{transform:translateX(calc(14px*var(--dir))) skewX(0)}100%{transform:none}}
+@keyframes sc-car-out{to{transform:translateX(calc(115vw*var(--dir))) skewX(calc(-12deg*var(--dir)))}}
 @keyframes sc-idle{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 @keyframes sc-streak{0%{opacity:.95;width:90%}100%{opacity:0;width:0}}
 @keyframes sc-word{from{opacity:0;transform:translate(calc(-14%*var(--dir)),-58%)}to{opacity:.45;transform:translate(0,-58%)}}
@@ -926,7 +926,7 @@ body.no-scroll{overflow:hidden}
 .spotlight.is-hero .sp-info{grid-column:1;grid-row:1;align-self:center;padding:var(--sp-6,48px) 0 var(--sp-6,48px) var(--sp-6,48px);position:relative;z-index:2}
 .spotlight.is-hero .sp-name b{font-size:clamp(3rem,6.4vw,6.4rem)}
 .sp-stats{grid-column:3;grid-row:1;align-self:center;display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3);margin:0;padding:var(--sp-5) var(--sp-5) var(--sp-5) 0;position:relative;z-index:2}
-.sp-stats .stat{padding:var(--sp-3);background:rgba(251,250,245,.6);backdrop-filter:blur(6px);border:1px solid var(--c-line);border-radius:var(--r-md)}
+.sp-stats .stat{padding:var(--sp-3);background:rgba(251,250,245,.85);border:1px solid var(--c-line);border-radius:var(--r-md)}
 .sp-stats .stat:nth-child(-n+2){border-top:3px solid var(--team)}
 .sp-stats .stat dd .num{font-size:1.7rem}
 .sp-stats>*{animation:sc-up .5s calc(.2s + var(--i,0)*.06s) var(--ease) both}
@@ -1023,7 +1023,7 @@ body.no-scroll{overflow:hidden}
 .sc-info{z-index:2}
 .sc-next{position:absolute;right:clamp(16px,4vw,64px);top:calc(var(--sp-5) + 96px);z-index:4;display:grid;justify-items:start;gap:4px;width:min(260px,40vw)}
 .sc-next .scribble{color:var(--c-text);font-size:1.05rem;margin-left:8px}
-.sc-next-card{display:grid;gap:8px;width:100%;padding:10px 12px 12px;text-decoration:none;color:inherit;border-radius:12px;background:rgba(251,250,245,.55);backdrop-filter:blur(8px);border:1px solid color-mix(in srgb,var(--c-accent) 45%,transparent);box-shadow:0 0 30px -10px rgba(210,255,0,.45),inset 0 0 24px -12px rgba(210,255,0,.5);transition:transform var(--dur) var(--ease)}
+.sc-next-card{display:grid;gap:8px;width:100%;padding:10px 12px 12px;text-decoration:none;color:inherit;border-radius:12px;background:rgba(251,250,245,.85);border:1px solid color-mix(in srgb,var(--c-accent) 45%,transparent);box-shadow:0 0 30px -10px rgba(210,255,0,.45),inset 0 0 24px -12px rgba(210,255,0,.5);transition:transform var(--dur) var(--ease)}
 .sc-next-card:hover{transform:translateY(-2px)}
 .sc-next-map svg{display:block;width:100%;height:130px}
 .sc-next-map svg path,.sc-next-map svg polyline{stroke:var(--c-accent);filter:drop-shadow(0 0 5px rgba(210,255,0,.8))}
@@ -1162,7 +1162,7 @@ table td,table th{padding-left:8px;padding-right:8px}
 .fl-pill::after{content:none}
 /* v6 · ana sayfa: araç pistten ekrana gelir, takım başına farklı giriş (v0–v4) */
 .sc-stage{perspective:1100px}
-.sc-car{transform-style:preserve-3d}
+.sc-car{transform-style:preserve-3d;will-change:transform}
 .sc-road{position:absolute;left:-40%;right:-20%;bottom:2%;height:48%;z-index:-2;pointer-events:none;transform:perspective(900px) rotateX(74deg);transform-origin:50% 100%;
   background:
     repeating-linear-gradient(90deg,#fff 0 34px,#d6493c 34px 68px) 0 0/100% 12% no-repeat,
@@ -1175,19 +1175,19 @@ table td,table th{padding-left:8px;padding-right:8px}
 @keyframes sc-road{from{background-position:-1400px 0,-2600px 55%,-1400px 100%,0 0;opacity:0}20%{opacity:.55}to{background-position:0 0,0 55%,0 100%,0 0;opacity:.55}}
 /* v0 düz yaklaşma: uzaktaki kaçış noktasından öne */
 .sc-slide.v0 .sc-car{animation:sc-v0 1.3s cubic-bezier(.2,.75,.25,1) both}
-@keyframes sc-v0{0%{transform:translate3d(0,-34%,-1400px) scale(.9);filter:blur(4px);opacity:0}15%{opacity:1}80%{transform:translate3d(0,2%,40px);filter:blur(0)}100%{transform:none}}
+@keyframes sc-v0{0%{transform:translate3d(0,-34%,-1400px) scale(.9);opacity:0}15%{opacity:1}80%{transform:translate3d(0,2%,40px)}100%{transform:none}}
 /* v1 sağ virajdan çıkış */
 .sc-slide.v1 .sc-car{animation:sc-v1 1.35s cubic-bezier(.2,.75,.25,1) both}
-@keyframes sc-v1{0%{transform:translate3d(48%,-38%,-1200px) rotateY(-38deg) rotateZ(-6deg);filter:blur(4px);opacity:0}15%{opacity:1}70%{transform:translate3d(-3%,1%,30px) rotateY(6deg) rotateZ(1deg);filter:blur(0)}100%{transform:none}}
+@keyframes sc-v1{0%{transform:translate3d(48%,-38%,-1200px) rotateY(-38deg) rotateZ(-6deg);opacity:0}15%{opacity:1}70%{transform:translate3d(-3%,1%,30px) rotateY(6deg) rotateZ(1deg)}100%{transform:none}}
 /* v2 sol virajdan çıkış */
 .sc-slide.v2 .sc-car{animation:sc-v2 1.35s cubic-bezier(.2,.75,.25,1) both}
-@keyframes sc-v2{0%{transform:translate3d(-52%,-36%,-1200px) rotateY(40deg) rotateZ(6deg);filter:blur(4px);opacity:0}15%{opacity:1}70%{transform:translate3d(3%,1%,30px) rotateY(-6deg) rotateZ(-1deg);filter:blur(0)}100%{transform:none}}
+@keyframes sc-v2{0%{transform:translate3d(-52%,-36%,-1200px) rotateY(40deg) rotateZ(6deg);opacity:0}15%{opacity:1}70%{transform:translate3d(3%,1%,30px) rotateY(-6deg) rotateZ(-1deg)}100%{transform:none}}
 /* v3 tepeden (drone) kamera inişi */
 .sc-slide.v3 .sc-car{animation:sc-v3 1.4s cubic-bezier(.2,.75,.25,1) both}
 @keyframes sc-v3{0%{transform:translate3d(0,-70%,-600px) rotateX(72deg) rotateZ(-90deg) scale(.7);opacity:0}20%{opacity:1}65%{transform:translate3d(0,-6%,0) rotateX(18deg) rotateZ(-8deg)}100%{transform:none}}
 /* v4 yan kamera geçişi + fren dalışı */
 .sc-slide.v4 .sc-car{animation:sc-v4 1.25s cubic-bezier(.16,.84,.24,1) both}
-@keyframes sc-v4{0%{transform:translate3d(calc(-110vw*var(--dir)),0,-300px) skewX(calc(-14deg*var(--dir)));filter:blur(10px)}62%{transform:translate3d(calc(18px*var(--dir)),4px,0) rotateZ(calc(-1.2deg*var(--dir)));filter:blur(0)}80%{transform:translateY(-2px) rotateZ(calc(.6deg*var(--dir)))}100%{transform:none}}
+@keyframes sc-v4{0%{transform:translate3d(calc(-110vw*var(--dir)),0,-300px) skewX(calc(-14deg*var(--dir)))}62%{transform:translate3d(calc(18px*var(--dir)),4px,0) rotateZ(calc(-1.2deg*var(--dir)))}80%{transform:translateY(-2px) rotateZ(calc(.6deg*var(--dir)))}100%{transform:none}}
 /* varış anında kamera sarsıntısı */
 .sc-slide .sc-car-img{animation:sc-shake .35s 1.05s ease-out,sc-idle 1.8s 1.4s ease-in-out infinite}
 @keyframes sc-shake{20%{transform:translate(2px,-2px)}40%{transform:translate(-2px,1px)}60%{transform:translate(1px,1px)}80%{transform:translate(-1px,0)}}
@@ -1234,3 +1234,19 @@ table td,table th{padding-left:8px;padding-right:8px}
 .tk-item b{color:var(--c-accent);font-family:var(--font-display);font-size:1.05rem;letter-spacing:.06em}
 .view-title .fx-ch{will-change:transform}
 @media (prefers-reduced-motion:reduce){.ticker{overflow-x:auto}.tk-group[aria-hidden]{display:none}}
+/* animasyonlu imleç (yalnız fare, hareket açıkken) */
+html.has-cursor,html.has-cursor *{cursor:none!important}
+html.has-cursor input,html.has-cursor textarea,html.has-cursor [contenteditable]{cursor:text!important}
+.fx-cursor{position:fixed;left:0;top:0;z-index:9999;width:0;height:0;pointer-events:none;will-change:transform}
+.fx-cursor[hidden]{display:none}
+.fx-cursor i{position:absolute;left:-13px;top:-13px;width:26px;height:26px;transition:transform .18s var(--ease)}
+.fx-cursor svg{display:block;width:100%;height:100%;animation:cu-spin 1.6s linear infinite}
+.fx-cursor .cu-tyre{fill:#16171b;stroke:var(--c-accent);stroke-width:2}
+.fx-cursor .cu-band{fill:none;stroke:var(--tyre-s,#e8002d);stroke-width:2;stroke-dasharray:10 5}
+.fx-cursor .cu-spoke{stroke:#9aa0aa;stroke-width:1.6;stroke-linecap:round}
+.fx-cursor .cu-hub{fill:var(--c-accent)}
+.fx-cursor.is-link i{transform:scale(1.55)}
+.fx-cursor.is-link svg{animation-duration:.45s}
+.fx-cursor.is-down i{transform:scale(.8)}
+@keyframes cu-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.fx-cursor{display:none}}

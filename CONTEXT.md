@@ -60,3 +60,8 @@
 - `_red_wait`: kırmızı bayrak penceresinde (a-1..b tur) pitte bekleme pit stop sayılmaz; pit yolu <60 sn normal pit korunur. Hollanda 2026 ~1570 sn kayıtları gitti.
 - A vs B pit: bir tarafta duruş süresi yoksa iki taraf da pit yolu süresiyle karşılaştırılır (`pitAvg`).
 - Mobil: ML kartı MAE bloğu `flex:none`, sayaç animasyonunda taşma yok.
+
+## v6.2 – Performans + imleç
+- Kasma: slayt keyframe'lerindeki `filter:blur` ve hero/başlık üzerindeki `backdrop-filter` kaldırıldı (her karede yeniden boyama). Ölçüm (headless): ana sayfa en kötü kare 167 ms → 17 ms.
+- Ana sayfa araçları: fare/odak üstündeyken durma kaldırıldı (hero tam ekran → hiç değişmiyordu). 6 sn'de bir otomatik geçiş; duraklat düğmesi duruyor.
+- Animasyonlu imleç: dönen lastik (`.fx-cursor`), tıklanabilirde büyür/hızlanır; yalnız `pointer:fine` + hareket açıkken. Yazı alanlarında sistem imleci.

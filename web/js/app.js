@@ -586,7 +586,7 @@ function viewHead(id,eyebrow,title,desc,right){
 /* ---------------- 1 · ANA SAYFA (açılış vitrini) ---------------- */
 const bigSrc = (u,from,to) => u?u.replace(from,to):u;
 V.home={
-  timers:[],idx:0,playing:true,hold:false,DUR:5200,
+  timers:[],idx:0,playing:true,hold:false,DUR:6000,
   mount(root){
     this.seasonSeg=segmented({label:'Sezon seç',value:YEAR,items:YEARS.map(y=>({value:y,label:String(y)})),onChange:y=>setYear(y)});
     this.stage=h('div',{class:'sc-stage'});
@@ -596,8 +596,6 @@ V.home={
     const nav=(d,l,s)=>h('button',{type:'button',class:'btn btn-icon btn-ghost',  'aria-label':l,onclick:()=>{this.go(this.idx+d,d);this.restart()}},s);
     root.append(
       h('section',{class:'showcase',id:'hero','aria-labelledby':'home-h',
-          onmouseenter:()=>{this.hold=true},onmouseleave:()=>{this.hold=false},
-          onfocusin:()=>{this.hold=true},onfocusout:()=>{this.hold=false},
           onkeydown:e=>{if(e.key==='ArrowRight'){this.go(this.idx+1,1);this.restart()}else if(e.key==='ArrowLeft'){this.go(this.idx-1,-1);this.restart()}}},
         svgFrom(`<svg class="sc-lines" viewBox="0 0 1200 600" preserveAspectRatio="none" aria-hidden="true"><path class="sl" d="M-40 520 C300 500 640 260 1240 200"/><path class="sl sl-2" d="M-40 560 C340 540 700 320 1240 280"/><path class="sl sl-3" d="M-40 600 C380 590 760 400 1240 360"/></svg>`),
         h('div',{class:'sc-top'},
@@ -1380,6 +1378,22 @@ document.addEventListener('pointermove',e=>{
     c.addEventListener('pointerleave',()=>{c._tilt[0](0);c._tilt[1](0)})}
   const r=c.getBoundingClientRect();c._tilt[0](((e.clientX-r.left)/r.width-.5)*12);c._tilt[1](-((e.clientY-r.top)/r.height-.5)*12);
 },{passive:true});
+/* animasyonlu imleç: dönen lastik; tıklanabilirde büyür, yazı alanında sistem imleci */
+(()=>{
+  if(!fxOn()||!matchMedia('(pointer:fine)').matches)return;
+  const c=h('div',{class:'fx-cursor','aria-hidden':'true',hidden:''},h('i',null,svgFrom('<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" class="cu-tyre"/><circle cx="16" cy="16" r="9.5" class="cu-band"/><path class="cu-spoke" d="M16 7.5v17M8.6 11.8l14.8 8.4M8.6 20.2l14.8-8.4"/><circle cx="16" cy="16" r="2.4" class="cu-hub"/></svg>')));
+  document.body.append(c);document.documentElement.classList.add('has-cursor');
+  addEventListener('pointermove',e=>{
+    if(e.pointerType!=='mouse')return;
+    c.style.transform=`translate3d(${e.clientX}px,${e.clientY}px,0)`;
+    const t=e.target.closest?e.target:document.body;
+    c.hidden=!!t.closest('input,textarea,[contenteditable]');
+    c.classList.toggle('is-link',!!t.closest('a,button,select,label,[role=tab],[role=button],.is-clickable,.driver-card,.track-chip'));
+  },{passive:true});
+  addEventListener('pointerdown',()=>c.classList.add('is-down'),{passive:true});
+  addEventListener('pointerup',()=>c.classList.remove('is-down'),{passive:true});
+  document.documentElement.addEventListener('mouseleave',()=>{c.hidden=true});
+})();
 let fxRefresh;new ResizeObserver(()=>{clearTimeout(fxRefresh);fxRefresh=setTimeout(()=>ST&&ST.refresh(),200)}).observe(document.getElementById('main'));
 
 function route(){
