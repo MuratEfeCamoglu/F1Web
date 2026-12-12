@@ -67,3 +67,12 @@
 - Animasyonlu imleç: dönen lastik (`.fx-cursor`), tıklanabilirde büyür/hızlanır; yalnız `pointer:fine` + hareket açıkken. Yazı alanlarında sistem imleci.
 - Kayan bant: GSAP tween → saf CSS `transform` animasyonu (`tk-run`, -50%, süre = genişlik/70). Karede JS yok; üzerine gelince ve ekran dışında duraklar.
 - Çizgi animasyonu (`.sc-lines`): ayrı katman (`will-change`, `contain:strict`); ekran dışında/başka görünümde `is-off` → duraklar. Ortak `pauseOffscreen()` (IntersectionObserver).
+
+## v7 – Erişilebilirlik / UX + 2024–2025 görselleri
+- `media.json`: 2024 ve 2025 takım/pilot slug'ları (her URL HEAD ile doğrulandı). 2024: 10/10 araç, 23/24 pilot (DOO 2024 portresi yok → monogram). 2025: 10/10, 21/21.
+- axe-core (WCAG 2 A/AA + best-practice) 1280 ve 390 px'te 0 ihlal: sezon select adı, sürücü şeridi rolleri (`role=group`, buton `aria-pressed`), panel başlıkları h3→h2 (alt başlıklar h3), kontrast (delta renkleri, tahmin rozeti, alt menü açık zemin), benzersiz landmark adları, kaydırılabilir tablolar odaklanabilir.
+- Odak halkası: koyu 3px çerçeve + limon hale (eski limon çerçeve açık zeminde 1.2:1 idi). Programatik odak (`tabindex=-1`) halkasız.
+- İkonlar: metin glifleri (‹ › ❚❚ ▶ ✕ ← →) yerine tek tip SVG seti (`icon()`).
+- Yatay şeritler (`railNav`): kenar soluklaştırma, fare için ok düğmeleri, dikey tekerlekle yatay kaydırma, scroll-snap.
+- Yabancı adlar `lang="en"` (Türkçe büyük harf i→İ olmasın: KIMI ANTONELLI). Uzun soyad `fitText()` ile sütuna sığar.
+- Ana sayfa kontrolleri ilk ekrana sığar (bant yüksekliği hesaba katıldı).
