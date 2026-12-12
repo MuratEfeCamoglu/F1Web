@@ -611,6 +611,7 @@ V.home={
             h('a',{class:'btn btn-primary',href:'#/yaris-analizi'},'Yarış analizi →'),
             h('a',{class:'btn btn-ghost',href:'#/puan-durumu'},'Puan durumu'),
             h('a',{class:'btn btn-ghost',href:'#/pilotlar'},'Pilotlar')))));
+    pauseOffscreen(root.querySelector('.sc-lines'));
     this.intro();
   },
   intro(){
@@ -1311,6 +1312,9 @@ async function setYear(y){
 const G=window.gsap,ST=window.ScrollTrigger,SPLIT=window.SplitText;
 if(G&&ST)G.registerPlugin(ST,...(SPLIT?[SPLIT]:[]));
 const fxOn=()=>!!(G&&ST)&&!reduced();
+/* ekran dışındaki sonsuz animasyonları duraklat (.is-off → animation-play-state:paused) */
+const offIO='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>e.target.classList.toggle('is-off',!e.isIntersecting))):null;
+const pauseOffscreen=el=>{if(offIO&&el&&!el._io){el._io=1;offIO.observe(el)}};
 const FX={
   st:[],
   /* sayfa geçişi: ekranı süpüren üç eğik şerit (içeriği örtmez, üstünden geçer) */
@@ -1353,7 +1357,7 @@ const FX={
   ticker(){
     const el=document.getElementById('ticker');if(!el)return;
     const s=getSeason(YEAR),rd=lastRound(YEAR),rc=s.races[rd-1];
-    el.textContent='';if(this.tk)this.tk.kill();
+    el.textContent='';
     if(!rc||rc.off||!rc.results.length){el.hidden=true;return}
     el.hidden=false;
     const lead=standings(YEAR,'driver')[0];
@@ -1364,10 +1368,9 @@ const FX={
       item(`${lead.id} ${lead.pts} puan`,teamById(drvByCode(lead.id).team).color,'LİDER'));
     const track=h('div',{class:'tk-track'},group(false),group(true));
     el.append(track);
-    if(!fxOn())return;
-    requestAnimationFrame(()=>{const w=track.firstChild.offsetWidth;
-      this.tk=G.fromTo(track,{x:0},{x:-w,duration:w/70,ease:'none',repeat:-1});
-      el.onpointerenter=()=>G.to(this.tk,{timeScale:0,duration:.4});el.onpointerleave=()=>G.to(this.tk,{timeScale:1,duration:.4});});
+    /* CSS animasyonu (compositor, karede JS yok); hız sabit ~70px/sn */
+    requestAnimationFrame(()=>{el.style.setProperty('--tk-dur',Math.max(20,track.firstChild.offsetWidth/70)+'s');el.classList.add('is-run')});
+    pauseOffscreen(el);
   }
 };
 /* kart eğme: pilot / takım / pist kartları imleci izler */

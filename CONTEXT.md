@@ -65,3 +65,5 @@
 - Kasma: slayt keyframe'lerindeki `filter:blur` ve hero/başlık üzerindeki `backdrop-filter` kaldırıldı (her karede yeniden boyama). Ölçüm (headless): ana sayfa en kötü kare 167 ms → 17 ms.
 - Ana sayfa araçları: fare/odak üstündeyken durma kaldırıldı (hero tam ekran → hiç değişmiyordu). 6 sn'de bir otomatik geçiş; duraklat düğmesi duruyor.
 - Animasyonlu imleç: dönen lastik (`.fx-cursor`), tıklanabilirde büyür/hızlanır; yalnız `pointer:fine` + hareket açıkken. Yazı alanlarında sistem imleci.
+- Kayan bant: GSAP tween → saf CSS `transform` animasyonu (`tk-run`, -50%, süre = genişlik/70). Karede JS yok; üzerine gelince ve ekran dışında duraklar.
+- Çizgi animasyonu (`.sc-lines`): ayrı katman (`will-change`, `contain:strict`); ekran dışında/başka görünümde `is-off` → duraklar. Ortak `pauseOffscreen()` (IntersectionObserver).

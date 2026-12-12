@@ -705,7 +705,8 @@ body.no-scroll{overflow:hidden}
 #view-home{max-width:none;padding:0}
 .showcase{position:relative;overflow:hidden;isolation:isolate;min-height:calc(100svh - var(--header-h));display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:var(--sp-3);padding:var(--sp-5) clamp(16px,4vw,64px);background:radial-gradient(80% 70% at 70% 45%,rgba(35,37,29,.035),transparent 70%),linear-gradient(180deg,var(--c-bg),var(--c-bg))}
 .showcase::after{content:"";position:absolute;left:0;right:0;bottom:0;height:34%;z-index:-1;background:repeating-linear-gradient(90deg,rgba(35,37,29,.04) 0 2px,transparent 2px 120px),linear-gradient(180deg,transparent,rgba(35,37,29,.025));transform:perspective(400px) rotateX(55deg);transform-origin:bottom}
-.sc-lines{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.sc-lines{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;will-change:transform;contain:strict}
+.sc-lines.is-off .sl{animation-play-state:paused}
 .sc-top{position:relative;z-index:3;display:flex;align-items:center;gap:var(--sp-4);flex-wrap:wrap}
 .sc-top .start-lights .light-col{padding:5px}
 .sc-top .lamp{width:14px;height:14px}
@@ -1227,13 +1228,16 @@ table td,table th{padding-left:8px;padding-right:8px}
 .fx-sweep i:nth-child(2){width:9vw;background:var(--c-ink)}
 .fx-sweep i:nth-child(3){width:4vw;background:var(--fx-team,var(--c-ink));opacity:.6}
 .ticker{overflow:hidden;background:var(--c-ink);color:var(--c-surface);border-bottom:3px solid var(--c-accent);font:600 .9rem/1 var(--font-mono);white-space:nowrap}
-.tk-track{display:flex;width:max-content}
+.tk-track{display:flex;width:max-content;will-change:transform}
+.ticker.is-run .tk-track{animation:tk-run var(--tk-dur,40s) linear infinite}
+@keyframes tk-run{to{transform:translate3d(-50%,0,0)}}
+.ticker.is-run.is-off .tk-track,.ticker.is-run:hover .tk-track{animation-play-state:paused}
 .tk-group{display:flex;gap:28px;padding:10px 14px 10px 0}
 .tk-item{display:inline-flex;align-items:center;gap:8px}
 .tk-item i{width:10px;height:10px;border-radius:2px;transform:skewX(-12deg)}
 .tk-item b{color:var(--c-accent);font-family:var(--font-display);font-size:1.05rem;letter-spacing:.06em}
 .view-title .fx-ch{will-change:transform}
-@media (prefers-reduced-motion:reduce){.ticker{overflow-x:auto}.tk-group[aria-hidden]{display:none}}
+@media (prefers-reduced-motion:reduce){.ticker{overflow-x:auto}.tk-group[aria-hidden]{display:none}.ticker.is-run .tk-track{animation:none}}
 /* animasyonlu imleç (yalnız fare, hareket açıkken) */
 html.has-cursor,html.has-cursor *{cursor:none!important}
 html.has-cursor input,html.has-cursor textarea,html.has-cursor [contenteditable]{cursor:text!important}
