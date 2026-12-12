@@ -54,3 +54,9 @@
 ## v6 (2026-12-12) – GSAP animasyon katmanı
 - `web/vendor/gsap/` (gsap, ScrollTrigger, SplitText 3.15.1, npm'den). `app.js` `FX`: sayfa geçişinde eğik şerit süpürmesi, başlık harf harf (SplitText mask), paneller ekrana girince sırayla (ScrollTrigger.batch, yalnız dikey: yatay kayma mobil taşma yapar), pilot portresi parallax + imleç eğme, kart eğme (takım/pilot/pist), başlık altında son yarış bandı (`#ticker`, gerçek sonuç, hover'da durur). GSAP yoksa / reduced-motion → no-op.
 - Tailwind reddedildi (ISKELET §4).
+
+## v6.1 – Kırmızı bayrak / pit düzeltmesi
+- `race_events`: kırmızı bayrak `flag=="RED"` yanında `"RED FLAG"` mesajıyla da algılanır (2026'da flag boş). Bitiş: GREEN / "WILL RESUME" / "RESUMED".
+- `_red_wait`: kırmızı bayrak penceresinde (a-1..b tur) pitte bekleme pit stop sayılmaz; pit yolu <60 sn normal pit korunur. Hollanda 2026 ~1570 sn kayıtları gitti.
+- A vs B pit: bir tarafta duruş süresi yoksa iki taraf da pit yolu süresiyle karşılaştırılır (`pitAvg`).
+- Mobil: ML kartı MAE bloğu `flex:none`, sayaç animasyonunda taşma yok.

@@ -786,6 +786,8 @@ V.drivers={
 const BLANK={grid:null,pos:null,dnf:false,laps:[],stints:[],best:NaN,sectors:[NaN,NaN,NaN],bestSec:[NaN,NaN,NaN],traps:[NaN,NaN,NaN],speed:NaN,pitStops:[]};
 const finTxt = r => r.dnf?'DNF':r.pos?'P'+r.pos:DASH;
 const FB_NOTE='Duruş süresi bulunmayan pit stoplarda pit şeridi süresi gösterilir.';
+/* iki taraf aynı ölçüyle: birinde duruş süresi eksikse ikisi de pit yolu süresiyle karşılaştırılır */
+const pitAvg = (A,B) => {const lane=[...A.pits,...B.pits].some(x=>x.fb),f=e=>avg(e.pits.map(x=>lane?x.lane:x.still).filter(v=>v!=null));return{a:f(A),b:f(B),lane}};
 const pitTip = (who,p) => `${who} · ${p.lap}. tur\n${p.fb?'Pit şeridi':'Duruş'} ${p.still.toFixed(2)}s`+(!p.fb&&p.lane!=null?` · pit yolu ${p.lane.toFixed(1)}s`:'');
 const TRK_NEEDS=()=>({y:YEAR,round:V.tracks.roundOf(V.tracks.S.track)});
 const RACE_NEEDS=()=>V.race.S.round?{y:YEAR,round:V.race.S.round}:null;
@@ -937,11 +939,11 @@ V.tracks={
       h('dl',{class:'cp-dl'},h('div',null,h('dt',null,'Bitiş'),h('dd',null,e.finish)),h('div',null,h('dt',null,'Grid'),h('dd',null,e.grid)),
         h('div',null,h('dt',null,'En iyi tur'),h('dd',null,fmtLap(e.best))),h('div',null,h('dt',null,'Hız tuzağı'),h('dd',null,fmtNum(e.speed,1)+' km/s'))));
     const aAvg=avg(A.laps.filter(v=>v!=null)),bAvg=avg(B.laps.filter(v=>v!=null));
-    const aPit=avg(A.pits.map(x=>x.still)),bPit=avg(B.pits.map(x=>x.still));
+    const pa=pitAvg(A,B),aPit=pa.a,bPit=pa.b;
     const row=(l,d,lowerBetter=true,dec=3,u='s')=>h('div',{class:'vs-row'},h('span',null,l),isFinite(d)?h('span',{class:deltaClass(d,lowerBetter)},fmtSigned(d,dec,u)):h('span',{class:'delta delta-flat'},'—'));
     body.append(h('div',{class:'compare-head'},card(A,'A'),
       h('div',{class:'compare-vs','aria-label':'Fark değerleri, A eksi B'},h('div',{class:'vs-head'},'Δ A − B'),
-        row('En iyi tur',A.best-B.best),row('Ort. tur',aAvg-bAvg),row('Hız tuzağı',A.speed-B.speed,false,1,' km/s'),row('Ort. pit',aPit-bPit)),
+        row('En iyi tur',A.best-B.best),row('Ort. tur',aAvg-bAvg),row('Hız tuzağı',A.speed-B.speed,false,1,' km/s'),row(pa.lane?'Ort. pit yolu':'Ort. pit',aPit-bPit)),
       card(B,'B')));
   },
   laps(body){
@@ -976,10 +978,10 @@ V.tracks={
     const p=this.pair();if(!p)return 'empty';const{A,B}=p;
     const rows=[...A.pits.map(x=>({...x,e:A,tag:'A'})),...B.pits.map(x=>({...x,e:B,tag:'B'}))];
     if(!rows.length)return 'empty';
-    const aPit=avg(A.pits.map(x=>x.still)),bPit=avg(B.pits.map(x=>x.still));
+    const pa=pitAvg(A,B),aPit=pa.a,bPit=pa.b,lbl=pa.lane?'ort. pit yolu':'ort. duruş';
     body.append(h('dl',{class:'kpis',style:'margin:0 0 16px'},
-        h('div',{class:'kpi'},h('dt',null,'A · ort. duruş'),h('dd',null,isFinite(aPit)?aPit.toFixed(2)+'s':'—')),
-        h('div',{class:'kpi'},h('dt',null,'B · ort. duruş'),h('dd',null,isFinite(bPit)?bPit.toFixed(2)+'s':'—')),
+        h('div',{class:'kpi'},h('dt',null,'A · '+lbl),h('dd',null,isFinite(aPit)?aPit.toFixed(2)+'s':'—')),
+        h('div',{class:'kpi'},h('dt',null,'B · '+lbl),h('dd',null,isFinite(bPit)?bPit.toFixed(2)+'s':'—')),
         h('div',{class:'kpi'},h('dt',null,'Δ A − B'),h('dd',{class:isFinite(aPit-bPit)?deltaClass(aPit-bPit):''},isFinite(aPit-bPit)?fmtSigned(aPit-bPit,2):'—')),
         h('div',{class:'kpi'},h('dt',null,'Toplam pit'),h('dd',null,A.pits.length+' / '+B.pits.length))),
       barList(rows.sort((a,b)=>a.lap-b.lap).map(x=>({label:x.tag+'·'+x.who,sub:'T'+x.lap,value:x.still,color:x.e.plotColor,dash:x.tag==='B',tip:pitTip(x.who,x)})),{fmt:v=>v.toFixed(2)+'s',min:0,max:Math.max(5,...rows.map(r=>r.still)),label:'Pit stop duruş süreleri'}),
@@ -1329,7 +1331,7 @@ const FX={
     const head=sec.querySelector('.view-head'),title=head&&head.querySelector('.view-title');
     if(title&&SPLIT){
       if(!title._split)title._split=SPLIT.create(title,{type:'chars',mask:'chars'});
-      G.fromTo(title._split.chars,{yPercent:115,rotate:6},{yPercent:0,rotate:0,duration:.7,ease:'back.out(1.4)',stagger:.03,overwrite:true});
+      G.fromTo(title._split.chars,{yPercent:115},{yPercent:0,duration:.7,ease:'back.out(1.4)',stagger:.03,overwrite:true});
     }
     if(head)G.fromTo(head.querySelectorAll('.eyebrow,.view-desc'),{y:16,opacity:0},{y:0,opacity:1,duration:.6,stagger:.1,delay:.2,ease:'power3.out',clearProps:'transform,opacity'});
     /* paneller: ekrana girince sırayla (yatay kayma yok: mobilde taşma yapar) */

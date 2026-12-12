@@ -561,6 +561,10 @@ main{display:block}
 .ml-mae{font:700 2.2rem/1 var(--font-mono);color:var(--c-info)}
 .ml-mae small{font-size:.8rem;color:var(--c-text-3);margin-left:4px}
 .ml-model{font:500 var(--fs-2xs)/1.5 var(--font-mono);letter-spacing:.06em;color:var(--c-text-3);text-transform:uppercase}
+.ml-head>div{min-width:0}
+.ml-head>div:last-child{flex:none}
+.ml-mae{white-space:nowrap}
+.ml-model{overflow-wrap:anywhere}
 .ml-warn{display:flex;gap:8px;align-items:flex-start;margin-top:var(--sp-3);padding:10px 12px;border-radius:var(--r-sm);background:rgba(255,192,77,.07);border:1px solid rgba(255,192,77,.35);font-size:var(--fs-xs);color:var(--c-text-2)}
 .ml-warn b{color:var(--c-warn);font-family:var(--font-mono);letter-spacing:.1em}
 .two-col{display:grid;gap:var(--sp-5);grid-template-columns:1fr}

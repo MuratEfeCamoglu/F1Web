@@ -314,6 +314,12 @@ def lap_gaps(rows: list[dict], jresults: list[dict]) -> int:
     return sum(1 for row in rows for i in range(1, done.get(row["code"], 0)) if row["laps"][i] is None)
 
 
+def _red_wait(p: dict, red: list[list[int]]) -> bool:
+    """Kırmızı bayrakta pitte bekleme (pit stop değil). Tur geride araçlar bir tur önce girer; normal pit (<60 sn) korunur."""
+    lane = p.get("lane_duration")
+    return any(a - 1 <= p["lap_number"] <= b for a, b in red) and not (lane and lane < 60)
+
+
 def race(rd: int, jrace: dict, drivers: list[dict], laps: list[dict], stints: list[dict],
          pits: list[dict], outline: dict | None = None, mini: dict | None = None,
          rc: list[dict] | None = None, jlaps: dict | None = None) -> dict:
@@ -322,6 +328,8 @@ def race(rd: int, jrace: dict, drivers: list[dict], laps: list[dict], stints: li
     n_laps = max(int(r["laps"]) for r in results)
     num = {d["name_acronym"]: d["driver_number"] for d in drivers}
     win_ms = next((int(r["Time"]["millis"]) for r in results if r["position"] == "1" and "Time" in r), None)
+    ev = race_events(rc, results, n_laps) if rc is not None else None
+    red = ev["red"] if ev else []
     rows = []
     for r in results:
         code = r["Driver"].get("code")
@@ -370,12 +378,13 @@ def race(rd: int, jrace: dict, drivers: list[dict], laps: list[dict], stints: li
             "traps": [max((l[k] for l in row_laps if l.get(k)), default=None) for k in ("i1_speed", "i2_speed", "st_speed")],
             "speed": float(max(speeds)) if speeds else None,
             "pitStops": [{"lap": p["lap_number"], "still": p.get("stop_duration"), "lane": p.get("lane_duration")}
-                         for p in sorted(pit, key=lambda p: p["lap_number"])],
+                         for p in sorted(pit, key=lambda p: p["lap_number"])
+                         if not _red_wait(p, red)],
             "total": total, "gap": gap, "gapTxt": txt})
     bests = [(x["best"], x["code"]) for x in rows if x["best"]]
     fast = min(bests, default=None)
     return {"round": rd, "fastest": {"code": fast[1], "t": fast[0]} if fast else None, "rows": rows,
-            "outline": outline, "mini": mini, "ev": race_events(rc, results, n_laps) if rc is not None else None}
+            "outline": outline, "mini": mini, "ev": ev}
 
 
 def _dname(d: dict) -> str:
@@ -460,9 +469,9 @@ def race_events(rc: list[dict], results: list[dict], n_laps: int) -> dict:
                 start(k, lap)
             elif "ENDING" in msg or "IN THIS LAP" in msg:
                 end(k, lap)
-        elif flag == "RED":
+        elif flag == "RED" or msg.startswith("RED FLAG"):  # 2026: flag boş, yalnız mesaj
             start("red", lap)
-        elif flag == "GREEN" and "red" in open_:
+        elif "red" in open_ and (flag == "GREEN" or "WILL RESUME" in msg or "RESUMED" in msg):
             end("red", lap)
         elif flag in ("YELLOW", "DOUBLE YELLOW"):
             yellow.add(lap)

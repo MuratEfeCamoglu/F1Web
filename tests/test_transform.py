@@ -217,3 +217,16 @@ def test_jolpica_lap_fallback():
     assert jl[rus["Driver"]["driverId"]][5] == 85.5
     fix = T.race(1, JO["race"], OF["drivers"], laps, OF["stints"], OF["pit"], jlaps=jl)
     assert row(fix)["laps"][4] == {"t": 85.5, "c": "M", "pit": False}
+
+
+def test_red_flag_text_and_pit_filter():
+    rc = [{"date": "2026-01-01T15:00:00", "lap_number": 2, "category": "Other", "flag": None,
+           "message": "RED FLAG - RACE SUSPENDED"},
+          {"date": "2026-01-01T15:20:00", "lap_number": 3, "category": "Other", "flag": None,
+           "message": "RACE WILL RESUME AT 15:33"}]
+    assert T.race_events(rc, JO["race"]["Results"], 58)["red"] == [[2, 3]]
+    dn = next(d["driver_number"] for d in OF["drivers"] if d["name_acronym"] == "RUS")
+    pits = OF["pit"] + [{"driver_number": dn, "lap_number": 2, "stop_duration": None, "lane_duration": 1571.5}]
+    r = T.race(1, JO["race"], OF["drivers"], OF["laps"], OF["stints"], pits, rc=rc)
+    rus = next(x for x in r["rows"] if x["code"] == "RUS")
+    assert [p["lap"] for p in rus["pitStops"]] == [12]
