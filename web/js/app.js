@@ -34,6 +34,9 @@ const svgFrom = str => {const d=document.createElement('div');d.innerHTML=str.tr
 const ICONS={prev:'<path d="M15 5l-7 7 7 7"/>',next:'<path d="M9 5l7 7-7 7"/>',pause:'<path d="M9 5v14M15 5v14"/>',play:'<path d="M8 5l11 7-11 7z" fill="currentColor"/>',
   close:'<path d="M6 6l12 12M18 6L6 18"/>',left:'<path d="M19 12H5M11 6l-6 6 6 6"/>',right:'<path d="M5 12h14M13 6l6 6-6 6"/>',check:'<path d="M5 12.5l4.5 4.5L19 7"/>'};
 const icon=(n,cls='')=>svgFrom(`<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`);
+/* yabancı yazılan GP adları: Türkçe büyük harf kuralı (i→İ) uygulanmasın. Türkçe adlar (İtalya, Singapur…) tr kalır */
+const GP_EN=new Set(['Abu Dhabi']);
+const gpL=gp=>GP_EN.has(gp)?{lang:'en'}:null;
 /* uzun soyad (VERSTAPPEN, HÜLKENBERG) sütuna sığsın: taşarsa yazı boyutunu orantılı küçült */
 function fitText(el){
   if(!el)return;
@@ -666,7 +669,7 @@ V.home={
       h('a',{class:'sc-next-card',href:'#/pistler'},
         h('div',{class:'sc-next-map'},trackSVG(t.id,{label:t.circuit+' pist şeması'})),
         h('div',{class:'sc-next-meta'},
-          h('b',null,t.gp),
+          h('b',gpL(t.gp),t.gp),
           h('dl',null,
             h('div',null,h('dt',null,'Uzunluk'),h('dd',{class:'num'},kmTxt(t))),
             nx?h('div',null,h('dt',null,'Kalan'),h('dd',{class:'num'},days+' GÜN'))
@@ -861,7 +864,7 @@ V.tracks={
     if(!list.length){this.listEl.append(h('li',{class:'combo-none'},'Eşleşen pist yok'));return}
     list.forEach(t=>{const rd=this.roundOf(t.id),cx=getSeason(YEAR).races[rd-1].cancelled;
       this.listEl.append(h('li',null,h('button',{type:'button',class:'track-item track-chip','aria-pressed':String(t.id===S_.track),onclick:()=>this.selectTrack(t.id)},
-        h('span',{class:'tch-rd num'},'R'+String(rd).padStart(2,'0')),h('b',null,t.gp),cx?h('small',null,'İPTAL'):null)))});
+        h('span',{class:'tch-rd num'},'R'+String(rd).padStart(2,'0')),h('b',gpL(t.gp),t.gp),cx?h('small',null,'İPTAL'):null)))});
     const cur=this.listEl.querySelector('[aria-pressed="true"]');if(cur)requestAnimationFrame(()=>centerX(cur));
   },
   selectTrack(id){
@@ -906,7 +909,7 @@ V.tracks={
       h('div',{class:'th-map'},det&&det.outline?outlineSVG(det.outline,{label:t.circuit+' pist çizgisi ('+(det.outline.ref||'en hızlı tur')+', OpenF1 konum verisi)',colors:['#8a3ffc','#1f8bd6','#e0602b'],labels:['S1','S2','S3'],cls:'draw',car:true}):trackSVG(t.id,{animate:true,label:t.circuit+' pist şeması (sade, ölçeksiz)'})),
       h('div',{class:'th-info'},
         h('p',{class:'eyebrow'},`${YEAR} · R${String(rd).padStart(2,'0')} · ${fmtDate(rc.date)}${rc.cancelled?' · İPTAL':rc.pending?' · HENÜZ YAPILMADI':''}`),
-        h('h3',null,t.gp+' GP'),h('p',{style:'color:var(--c-text-2)'},t.circuit+' · '+t.cc),
+        h('h3',gpL(t.gp),t.gp+' GP'),h('p',{style:'color:var(--c-text-2)'},t.circuit+' · '+t.cc),
         h('dl',{class:'th-dl'},
           h('div',null,h('dt',null,'Tur'),h('dd',null,t.laps)),
           h('div',null,h('dt',null,'Uzunluk'),h('dd',null,kmTxt(t))),
@@ -1212,7 +1215,7 @@ V.race={
     const rc=getSeason(YEAR).races[r-1];
     if(rc.results.length>1){S_.A=rc.results[0].code;S_.B=rc.results[1].code;this.cA.setValue(S_.A);this.cB.setValue(S_.B)}
     this.info.textContent='';
-    this.info.append(h('b',null,rc.track.gp+' GP'),h('span',null,rc.track.circuit),h('span',null,fmtDate(rc.date)),h('span',null,rc.track.laps+' tur'),rc.cancelled?h('span',{class:'tag-dnf'},'İPTAL'):rc.pending?h('span',null,'Henüz yapılmadı'):h('span',null,'Kazanan: '+rc.results[0].code));
+    this.info.append(h('b',gpL(rc.track.gp),rc.track.gp+' GP'),h('span',null,rc.track.circuit),h('span',null,fmtDate(rc.date)),h('span',null,rc.track.laps+' tur'),rc.cancelled?h('span',{class:'tag-dnf'},'İPTAL'):rc.pending?h('span',null,'Henüz yapılmadı'):h('span',null,'Kazanan: '+rc.results[0].code));
     this.load();
   },
   load(){renderPanels([...this.IDS,'race-ml'])},
