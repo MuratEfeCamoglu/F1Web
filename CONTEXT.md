@@ -50,3 +50,7 @@
 - Pist çizgisi yedeği (`build.best_outline`): yarışın en hızlı turu → diğer pilotların en hızlı turları → sıralama en hızlı turu; yedekte `outline.ref` (UI etiketi). R6 Monaco = sıralama turu, R11 Budapeşte = BOT T4 (sonrası konum akışı donuk; mini yalnız BOT → UI sektör listesi).
 - Kalan bilinen: 2025 R22 Vegas hız tuzağı (I1/I2) OpenF1'de yok; 2026 R19 2 tur lastik bilinmiyor, 9 pit'te pit-lane süresi yok.
 - (2026-12-11 b) Viraj/düzlük: yarış konumu pilotların yarısından azını kapsıyorsa `mini` sıralama seansından (`mini.src="q"`, UI notu). R6 Monaco + R11 Budapeşte = 22 pilot (sıralama). Pistler: seçili pilotun o yarışta turu/konumu yoksa (ör. R12 VER erken DNF) yarış sırasına göre verisi olana geçilir (`ensurePair`, yarış başına bir kez).
+
+## v6 (2026-12-12) – GSAP animasyon katmanı
+- `web/vendor/gsap/` (gsap, ScrollTrigger, SplitText 3.15.1, npm'den). `app.js` `FX`: sayfa geçişinde eğik şerit süpürmesi, başlık harf harf (SplitText mask), paneller ekrana girince sırayla (ScrollTrigger.batch, yalnız dikey: yatay kayma mobil taşma yapar), pilot portresi parallax + imleç eğme, kart eğme (takım/pilot/pist), başlık altında son yarış bandı (`#ticker`, gerçek sonuç, hover'da durur). GSAP yoksa / reduced-motion → no-op.
+- Tailwind reddedildi (ISKELET §4).

@@ -79,6 +79,7 @@ function getSeason(y){return SEASON[y]}
 function applySeason(y){
   const s=SEASON[y];TEAMS=s.teams;DRIVERS=s.drivers;setF1Logo(s.f1logo);
   TRACKS=[];s.races.forEach(r=>{if(!TRACKS.includes(r.track))TRACKS.push(r.track)});
+  FX.ticker();
 }
 async function loadYear(y){
   if(SEASON[y])return;
@@ -750,6 +751,7 @@ V.drivers={
           h('div',{class:'sp-pos'},h('small',null,'Şampiyona'),h('b',null,'P'+pos),h('small',null,ds.pts+' puan'))),
         h('dl',{class:'sp-stats'},stat('Start',ds.starts),stat('Galibiyet',ds.wins),stat('Podyum',ds.pods),stat('Puan',ds.pts),stat('Ort. bitiş',ds.avgFin,1),stat('Ort. sıralama',ds.avgGrid,1))));
     countUp(this.hero);
+    FX.hero(this.hero);
     body.append(
       h('h4',{class:'sub-h'},'Yarış yarış bitiş',h('small',null,'yüksek çubuk = iyi sonuç')),
       h('div',{class:'form-strip',style:'--team:'+t.color,role:'img','aria-label':'Sezon boyunca yarış sonuçları'},s.races.map(rc=>{
@@ -1305,6 +1307,79 @@ async function setYear(y){
   };
   return go();
 }
+/* ---------------- FX · GSAP katmanı (web/vendor/gsap). GSAP yoksa veya reduced-motion'da hepsi no-op ---------------- */
+const G=window.gsap,ST=window.ScrollTrigger,SPLIT=window.SplitText;
+if(G&&ST)G.registerPlugin(ST,...(SPLIT?[SPLIT]:[]));
+const fxOn=()=>!!(G&&ST)&&!reduced();
+const FX={
+  st:[],
+  /* sayfa geçişi: ekranı süpüren üç eğik şerit (içeriği örtmez, üstünden geçer) */
+  sweep(color){
+    if(!fxOn())return;
+    if(!this.sw){this.sw=h('div',{class:'fx-sweep','aria-hidden':'true'},h('i'),h('i'),h('i'));document.body.append(this.sw)}
+    this.sw.style.setProperty('--fx-team',color||'var(--c-ink)');
+    G.killTweensOf(this.sw.children);
+    G.timeline().set(this.sw,{display:'block'})
+      .fromTo(this.sw.children,{xPercent:-120},{xPercent:420,duration:.85,ease:'power2.inOut',stagger:.07})
+      .set(this.sw,{display:'none'});
+  },
+  enter(sec){
+    this.st.forEach(t=>t.kill());this.st=[];
+    if(!fxOn())return;
+    const head=sec.querySelector('.view-head'),title=head&&head.querySelector('.view-title');
+    if(title&&SPLIT){
+      if(!title._split)title._split=SPLIT.create(title,{type:'chars',mask:'chars'});
+      G.fromTo(title._split.chars,{yPercent:115,rotate:6},{yPercent:0,rotate:0,duration:.7,ease:'back.out(1.4)',stagger:.03,overwrite:true});
+    }
+    if(head)G.fromTo(head.querySelectorAll('.eyebrow,.view-desc'),{y:16,opacity:0},{y:0,opacity:1,duration:.6,stagger:.1,delay:.2,ease:'power3.out',clearProps:'transform,opacity'});
+    /* paneller: ekrana girince sırayla (yatay kayma yok: mobilde taşma yapar) */
+    const panels=[...sec.querySelectorAll('.panel')];
+    G.set(panels,{opacity:0,y:56,scale:.97,transformOrigin:'50% 0'});
+    this.st.push(...ST.batch(panels,{start:'top 94%',once:true,
+      onEnter:b=>G.to(b,{opacity:1,y:0,scale:1,duration:.8,ease:'power3.out',stagger:.09,overwrite:true,clearProps:'transform,opacity'})}));
+    ST.refresh();
+  },
+  /* pilot hero: portre kaydırmada parallax + imleçle hafif dönüş */
+  hero(root){
+    if(!fxOn())return;
+    const ph=root.querySelector('.sp-photo'),spot=root.querySelector('.spotlight');if(!ph||!spot)return;
+    this.st.push(G.to(ph,{yPercent:12,ease:'none',scrollTrigger:{trigger:spot,start:'top top',end:'bottom top',scrub:.6}}).scrollTrigger);
+    const rx=G.quickTo(ph,'rotationY',{duration:.6,ease:'power3'}),ry=G.quickTo(ph,'rotationX',{duration:.6,ease:'power3'});
+    G.set(ph,{transformPerspective:900});
+    spot.addEventListener('pointermove',e=>{const r=spot.getBoundingClientRect();rx(((e.clientX-r.left)/r.width-.5)*10);ry(-((e.clientY-r.top)/r.height-.5)*6)});
+    spot.addEventListener('pointerleave',()=>{rx(0);ry(0)});
+  },
+  /* son yarış bandı: gerçek sonuçlar, sonsuz kayma; üzerine gelince durur */
+  ticker(){
+    const el=document.getElementById('ticker');if(!el)return;
+    const s=getSeason(YEAR),rd=lastRound(YEAR),rc=s.races[rd-1];
+    el.textContent='';if(this.tk)this.tk.kill();
+    if(!rc||rc.off||!rc.results.length){el.hidden=true;return}
+    el.hidden=false;
+    const lead=standings(YEAR,'driver')[0];
+    const item=(txt,color,strong)=>h('span',{class:'tk-item'},color?h('i',{style:'background:'+color}):null,strong?h('b',null,strong):null,txt);
+    const group=hid=>h('div',{class:'tk-group','aria-hidden':hid?'true':null},
+      item(`${YEAR} · R${rd} ${rc.track.gp} GP`,null,'SON YARIŞ'),
+      ...rc.results.slice(0,10).map(x=>item(x.code+(x.points?' +'+(x.points+(x.spts||0)):''),teamById(x.team).color,'P'+x.order)),
+      item(`${lead.id} ${lead.pts} puan`,teamById(drvByCode(lead.id).team).color,'LİDER'));
+    const track=h('div',{class:'tk-track'},group(false),group(true));
+    el.append(track);
+    if(!fxOn())return;
+    requestAnimationFrame(()=>{const w=track.firstChild.offsetWidth;
+      this.tk=G.fromTo(track,{x:0},{x:-w,duration:w/70,ease:'none',repeat:-1});
+      el.onpointerenter=()=>G.to(this.tk,{timeScale:0,duration:.4});el.onpointerleave=()=>G.to(this.tk,{timeScale:1,duration:.4});});
+  }
+};
+/* kart eğme: pilot / takım / pist kartları imleci izler */
+document.addEventListener('pointermove',e=>{
+  if(!fxOn()||e.pointerType!=='mouse')return;
+  const c=e.target.closest&&e.target.closest('.team-card,.driver-card,.track-chip');if(!c)return;
+  if(!c._tilt){G.set(c,{transformPerspective:700});c._tilt=[G.quickTo(c,'rotationY',{duration:.4,ease:'power3'}),G.quickTo(c,'rotationX',{duration:.4,ease:'power3'})];
+    c.addEventListener('pointerleave',()=>{c._tilt[0](0);c._tilt[1](0)})}
+  const r=c.getBoundingClientRect();c._tilt[0](((e.clientX-r.left)/r.width-.5)*12);c._tilt[1](-((e.clientY-r.top)/r.height-.5)*12);
+},{passive:true});
+let fxRefresh;new ResizeObserver(()=>{clearTimeout(fxRefresh);fxRefresh=setTimeout(()=>ST&&ST.refresh(),200)}).observe(document.getElementById('main'));
+
 function route(){
   if(V.teams.dlg)V.teams.close(true);
   const parts=location.hash.replace(/^#\/?/,'').split('/');
@@ -1319,6 +1394,8 @@ function route(){
     document.title=TITLES[name]+' · PITWALL';
     const prev=currentView;currentView=name;
     V[name].update(param);
+    if(prev)FX.sweep();
+    FX.enter(sec);
     if(prev){window.scrollTo(0,0);const hd=sec.querySelector('#'+name+'-h');hd&&hd.focus({preventScroll:true})}
   }else V[name].update(param);
 }

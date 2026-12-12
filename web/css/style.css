@@ -1216,3 +1216,17 @@ table td,table th{padding-left:8px;padding-right:8px}
 /* v6.1 · A vs B özeti: kafa-omuz kırpılmış portre kutuyu doldurur */
 .cp-portrait{height:260px;overflow:hidden;align-items:stretch}
 .cp-portrait .cp-img{width:100%;height:100%;max-width:none;object-fit:cover;object-position:50% 0}
+
+/* ---- FX (GSAP) · sayfa geçiş şeridi + son yarış bandı ---- */
+.fx-sweep{position:fixed;inset:0;z-index:80;pointer-events:none;display:none;overflow:hidden}
+.fx-sweep i{position:absolute;top:-10%;bottom:-10%;left:0;width:22vw;transform:skewX(-18deg);background:var(--c-accent)}
+.fx-sweep i:nth-child(2){width:9vw;background:var(--c-ink)}
+.fx-sweep i:nth-child(3){width:4vw;background:var(--fx-team,var(--c-ink));opacity:.6}
+.ticker{overflow:hidden;background:var(--c-ink);color:var(--c-surface);border-bottom:3px solid var(--c-accent);font:600 .9rem/1 var(--font-mono);white-space:nowrap}
+.tk-track{display:flex;width:max-content}
+.tk-group{display:flex;gap:28px;padding:10px 14px 10px 0}
+.tk-item{display:inline-flex;align-items:center;gap:8px}
+.tk-item i{width:10px;height:10px;border-radius:2px;transform:skewX(-12deg)}
+.tk-item b{color:var(--c-accent);font-family:var(--font-display);font-size:1.05rem;letter-spacing:.06em}
+.view-title .fx-ch{will-change:transform}
+@media (prefers-reduced-motion:reduce){.ticker{overflow-x:auto}.tk-group[aria-hidden]{display:none}}

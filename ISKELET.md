@@ -39,9 +39,10 @@
 | ML | scikit-learn `GradientBoostingRegressor` | Küçük tablo verisinde güçlü, ek bağımlılık yok |
 | Frontend | HTML + CSS + Vanilla JS (ES modules) | İstek; build adımı yok |
 | Grafik | Tasarımın kendi SVG grafikleri (`lineChart`, `barList`, `gauge`) | Ek bağımlılık yok, tasarıma birebir |
+| Animasyon | GSAP 3.15 + ScrollTrigger + SplitText (`web/vendor/gsap/`, ücretsiz standart lisans) | Kaydırma tetikli giriş, harf animasyonu, parallax; CSS ile zor. CDN yok, site ağsız çalışır |
 | Test | pytest; Playwright (Node, ortamda kurulu) | Ek kurulum yok |
 
-**Reddedilenler:** FastF1 (2026 itibarıyla F1 livetiming hesap istiyor, hesapsız tur verisi gelmiyor), Chart.js (tasarımda SVG grafikler var), React/Vite, backend sunucu, XGBoost.
+**Reddedilenler:** FastF1 (2026 itibarıyla F1 livetiming hesap istiyor, hesapsız tur verisi gelmiyor), Chart.js (tasarımda SVG grafikler var), React/Vite, backend sunucu, XGBoost, Tailwind CSS (build adımı + ikinci stil kaynağı gerekir; mevcut tek `style.css` belirteç sistemi yeterli).
 
 ## 5. Mimari
 ```
