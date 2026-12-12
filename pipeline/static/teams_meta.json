@@ -1,0 +1,157 @@
+{
+ "2024:alpine": {
+  "car": null,
+  "principal": null,
+  "tech": null
+ },
+ "2024:aston_martin": {
+  "car": null,
+  "principal": null,
+  "tech": null
+ },
+ "2024:ferrari": {
+  "car": null,
+  "principal": null,
+  "tech": null
+ },
+ "2024:haas": {
+  "car": null,
+  "principal": null,
+  "tech": null
+ },
+ "2024:mclaren": {
+  "car": null,
+  "principal": null,
+  "tech": null
+ },
+ "2024:mercedes": {
+  "car": null,
+  "principal": null,
+  "tech": null
+ },
+ "2024:rb": {
+  "car": null,
+  "principal": null,
+  "tech": null
+ },
+ "2024:red_bull": {
+  "car": null,
+  "principal": null,
+  "tech": null
+ },
+ "2024:sauber": {
+  "car": null,
+  "principal": null,
+  "tech": null
+ },
+ "2024:williams": {
+  "car": null,
+  "principal": null,
+  "tech": null
+ },
+ "2025:alpine": {
+  "car": null,
+  "principal": null,
+  "tech": null
+ },
+ "2025:aston_martin": {
+  "car": null,
+  "principal": null,
+  "tech": null
+ },
+ "2025:ferrari": {
+  "car": null,
+  "principal": null,
+  "tech": null
+ },
+ "2025:haas": {
+  "car": null,
+  "principal": null,
+  "tech": null
+ },
+ "2025:mclaren": {
+  "car": null,
+  "principal": null,
+  "tech": null
+ },
+ "2025:mercedes": {
+  "car": null,
+  "principal": null,
+  "tech": null
+ },
+ "2025:rb": {
+  "car": null,
+  "principal": null,
+  "tech": null
+ },
+ "2025:red_bull": {
+  "car": null,
+  "principal": null,
+  "tech": null
+ },
+ "2025:sauber": {
+  "car": null,
+  "principal": null,
+  "tech": null
+ },
+ "2025:williams": {
+  "car": null,
+  "principal": null,
+  "tech": null
+ },
+ "2026:alpine": {
+  "car": "A526",
+  "principal": "Flavio Briatore",
+  "tech": "David Sanchez"
+ },
+ "2026:aston_martin": {
+  "car": "AMR26",
+  "principal": "Adrian Newey",
+  "tech": "Enrico Cardile"
+ },
+ "2026:audi": {
+  "car": "R26",
+  "principal": "Mattia Binotto",
+  "tech": "James Key"
+ },
+ "2026:cadillac": {
+  "car": "MAC-26",
+  "principal": "Marcin Budkowski",
+  "tech": "Nick Chester"
+ },
+ "2026:ferrari": {
+  "car": "SF-26",
+  "principal": "Frédéric Vasseur",
+  "tech": "Loïc Serra / Enrico Gualtieri"
+ },
+ "2026:haas": {
+  "car": "VF-26",
+  "principal": "Ayao Komatsu",
+  "tech": "Andrea De Zordo"
+ },
+ "2026:mclaren": {
+  "car": "MCL40",
+  "principal": "Andrea Stella",
+  "tech": "Peter Prodromou / Neil Houldey"
+ },
+ "2026:mercedes": {
+  "car": "W17",
+  "principal": "Toto Wolff",
+  "tech": "James Allison"
+ },
+ "2026:rb": {
+  "car": "VCARB 03",
+  "principal": "Alan Permane",
+  "tech": "Tim Goss"
+ },
+ "2026:red_bull": {
+  "car": "RB22",
+  "principal": "Laurent Mekies",
+  "tech": "Pierre Waché"
+ },
+ "2026:williams": {
+  "car": "FW48",
+  "principal": "James Vowles",
+  "tech": "Pat Fry"
+ }
+}
