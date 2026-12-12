@@ -74,5 +74,6 @@
 - Odak halkası: koyu 3px çerçeve + limon hale (eski limon çerçeve açık zeminde 1.2:1 idi). Programatik odak (`tabindex=-1`) halkasız.
 - İkonlar: metin glifleri (‹ › ❚❚ ▶ ✕ ← →) yerine tek tip SVG seti (`icon()`).
 - Yatay şeritler (`railNav`): kenar soluklaştırma, fare için ok düğmeleri, dikey tekerlekle yatay kaydırma, scroll-snap.
-- Yabancı adlar `lang="en"` (Türkçe büyük harf i→İ olmasın: KIMI ANTONELLI). Uzun soyad `fitText()` ile sütuna sığar.
+- Yabancı adlar `lang="en"` (Türkçe büyük harf i→İ olmasın: KIMI ANTONELLI).
+- Yabancı yazılan GP adları (`GP_EN`, şimdilik yalnız Abu Dhabi) da `lang="en"`: ABU DHABI. Türkçe adlar (İtalya, Singapur) tr kalır. Uzun soyad `fitText()` ile sütuna sığar.
 - Ana sayfa kontrolleri ilk ekrana sığar (bant yüksekliği hesaba katıldı).
